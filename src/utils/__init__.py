@@ -1,0 +1,3 @@
+from .constants import CHARACTER_DESCRIPTION, EVIL_MOKA
+
+__all__ = ["CHARACTER_DESCRIPTION", "EVIL_MOKA"]

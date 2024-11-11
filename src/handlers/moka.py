@@ -1,0 +1,35 @@
+import random
+from telegram import Update
+from telegram.ext import ContextTypes
+from src.services.openai_service import get_gpt_response
+
+conversation_history = []
+cherish_text = "if you🫵🏻 if you🫵🏻 if you🫵🏻 love me💖 or not🚫 gunggeumhae🤔 neoui🫵🏻 mam❤️gomineun😔 samchoman nan3️⃣ my way 🛣ne mameun💖 du beonjjae2️⃣ nae gagoga cheot beonjjae☝🏻jeoldae kkeutkkaji  jikyeo nae gamjeong💗"
+magnetic_text ="you🫵🏻 you🫵🏻 you🫵🏻 you🫵🏻 like it’s magnetic🧲 you🫵🏻 you🫵🏻 you🫵🏻 you🫵🏻 you🫵🏻 you🫵🏻 you🫵🏻 super✨ 이끌림💫 you🫵🏻 you🫵🏻 you🫵🏻 you🫵🏻 like it’s magnetic🧲 you🫵🏻 you🫵🏻 you🫵🏻 you🫵🏻 you🫵🏻 you🫵🏻 you🫵🏻 super✨ 이끌림💫"
+
+async def cherish(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await context.bot.send_message(chat_id=update.effective_chat.id, text=cherish_text)
+    gif_url = 'https://media1.tenor.com/m/OZXGk8wnla4AAAAd/illit-cherish-my-love.gif'
+    await context.bot.send_animation(chat_id=update.effective_chat.id, animation=gif_url)
+
+async def magnetic(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await context.bot.send_message(chat_id=update.effective_chat.id, text=magnetic_text)
+    gif_url ='https://media1.tenor.com/m/4sdFzSms8foAAAAd/illit-magnetic.gif'
+    await context.bot.send_animation(chat_id=update.effective_chat.id, animation=gif_url)
+
+async def moka(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    gifs = [
+        'https://media1.tenor.com/m/lTIZfnIPT_gAAAAd/moka-moka-pout.gif',
+        'https://media1.tenor.com/m/2mfGlW9FnZ8AAAAd/foimka-fomoka.gif'
+    ]
+    chosen_gif = random.choice(gifs)
+    await context.bot.send_animation(chat_id=update.effective_chat.id, animation=chosen_gif)
+
+async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    message_text = update.message.text
+    conversation_history.append({"role": "user", "content": message_text})
+    gpt_response = await get_gpt_response(conversation_history)
+    await update.message.reply_text(gpt_response)
+    conversation_history.append({"role": "assistant", "content": gpt_response})
+    if len(conversation_history) > 10:
+        conversation_history.pop(0)
