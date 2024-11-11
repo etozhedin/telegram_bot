@@ -5,6 +5,7 @@ import os
 from src.handlers.basic import start, help_command
 from src.handlers.moka import cherish, magnetic, moka, handle_message
 from src.handlers.pidor import register, pidor_day, pidor_count
+from src.handlers.transcription import transcribe_voice, transcribe_command
 
 # Load environment variables from .env
 load_dotenv()
@@ -25,6 +26,10 @@ def main():
     application.add_handler(CommandHandler("register", register))
     application.add_handler(CommandHandler("pidorgame", pidor_day))
     application.add_handler(CommandHandler("pidor_count", pidor_count))
+    application.add_handler(CommandHandler('huh', transcribe_command))    
+    
+    application.add_handler(MessageHandler(filters.VOICE, transcribe_voice))
+    application.add_handler(CommandHandler("transcribe_command", help_command))
 
     application.run_polling()
 

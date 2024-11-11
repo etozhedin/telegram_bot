@@ -18,10 +18,12 @@ async def magnetic(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await context.bot.send_animation(chat_id=update.effective_chat.id, animation=gif_url)
 
 async def moka(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    gifs = [
-        'https://media1.tenor.com/m/lTIZfnIPT_gAAAAd/moka-moka-pout.gif',
-        'https://media1.tenor.com/m/2mfGlW9FnZ8AAAAd/foimka-fomoka.gif'
-    ]
+    gifs =['https://media1.tenor.com/m/lTIZfnIPT_gAAAAd/moka-moka-pout.gif',
+           'https://media1.tenor.com/m/2mfGlW9FnZ8AAAAd/foimka-fomoka.gif',
+           'https://media1.tenor.com/m/kAlOqyBlHeoAAAAC/moka-illit.gif',
+           'https://media1.tenor.com/m/2WOpF6Nsn1QAAAAC/foimka-illashes.gif',
+           'https://media1.tenor.com/m/j09r-514E7AAAAAd/moka-sakai-moka.gif',
+           'https://media1.tenor.com/m/ROnCRmsLmdQAAAAd/illiner-illiners.gif',]
     
     chosen_gif = random.choice(gifs)
     await context.bot.send_animation(chat_id=update.effective_chat.id, animation=chosen_gif)
