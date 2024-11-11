@@ -22,14 +22,22 @@ async def moka(update: Update, context: ContextTypes.DEFAULT_TYPE):
         'https://media1.tenor.com/m/lTIZfnIPT_gAAAAd/moka-moka-pout.gif',
         'https://media1.tenor.com/m/2mfGlW9FnZ8AAAAd/foimka-fomoka.gif'
     ]
+    
     chosen_gif = random.choice(gifs)
     await context.bot.send_animation(chat_id=update.effective_chat.id, animation=chosen_gif)
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    bot_username = context.bot.username.lower()
+    
     message_text = update.message.text
-    conversation_history.append({"role": "user", "content": message_text})
-    gpt_response = await get_gpt_response(conversation_history)
-    await update.message.reply_text(gpt_response)
-    conversation_history.append({"role": "assistant", "content": gpt_response})
-    if len(conversation_history) > 10:
-        conversation_history.pop(0)
+    is_tagged = f"@{bot_username}" in message_text.lower()
+    is_reply = update.message.reply_to_message and update.message.reply_to_message.from_user.id == context.bot.id
+    
+    if is_tagged or is_reply:
+        conversation_history.append({"role": "user", "content": message_text})
+
+        gpt_response = await get_gpt_response(conversation_history)
+        await update.message.reply_text(gpt_response)
+        conversation_history.append({"role": "assistant", "content": gpt_response})
+        if len(conversation_history) > 10:
+            conversation_history.pop(0)
