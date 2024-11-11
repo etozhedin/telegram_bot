@@ -7,7 +7,7 @@ from src.handlers.moka import cherish, magnetic, moka, handle_message
 from src.handlers.pidor import register, pidor_day, pidor_count
 
 # Load environment variables from .env
-load_dotenv("/Users/etozhedin/dev/telegram/.env")
+load_dotenv()
 API_TOKEN = os.getenv("API_TOKEN")
 if not API_TOKEN:
     raise ValueError("API_TOKEN not found. Please check your .env file.")
