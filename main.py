@@ -23,11 +23,12 @@ def main():
     application.add_handler(CommandHandler("magnetic", magnetic))
     application.add_handler(CommandHandler("moka", moka))
     application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+    
     application.add_handler(CommandHandler("register", register))
     application.add_handler(CommandHandler("pidorgame", pidor_day))
     application.add_handler(CommandHandler("pidor_count", pidor_count))
     application.add_handler(CommandHandler('huh', transcribe_command))    
-    
+
     application.add_handler(MessageHandler(filters.VOICE, transcribe_voice))
     application.add_handler(CommandHandler("transcribe_command", help_command))
 

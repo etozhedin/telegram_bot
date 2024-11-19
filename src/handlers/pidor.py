@@ -15,9 +15,9 @@ game_stats = {} # Format: {chat_id: games played(int)}
 userUpdate = False
 
 # Initialise directory variables for json files
-pidorsDir = "telegram_bot/src/utils/pidors.json"
-statsDir = "telegram_bot/src/utils/stats.json"
-playDateDir = "telegram_bot/src/utils/playDate.json"
+pidorsDir = "src/utils/pidors.json"
+statsDir = "src/utils/stats.json"
+playDateDir = "src/utils/playDate.json"
 
 # Default content for each JSON file
 default_pidors = {}
@@ -59,7 +59,7 @@ try:
         
         # Convert date strings to datetime.date objects
         last_played_date = {
-            chat_id: datetime.strptime(date_str, "%Y-%m-%d").date()
+            chat_id: datetime.datetime.strptime(date_str, "%Y-%m-%d").date()
             for chat_id, date_str in last_played_date_raw.items()
         }
 except (FileNotFoundError, json.JSONDecodeError):

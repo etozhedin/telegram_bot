@@ -4,7 +4,7 @@ from telegram import Update
 from telegram.ext import ContextTypes
 
 # Load Whisper model (choose from "tiny", "base", "small", "medium", or "large")
-model = whisper.load_model("base")
+model = whisper.load_model("turbo")
 
 # Function to transcribe voice message (for both auto and command trigger)
 async def transcribe_voice(update: Update, context: ContextTypes.DEFAULT_TYPE, message=None):
