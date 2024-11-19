@@ -13,8 +13,13 @@ pidor_counts = {}
 game_stats = {} # Format: {chat_id: games played(int)}
 userUpdate = False
 
+# Initialise directory variables for json files
+pidorsDir = "telegram_bot/src/utils/pidors.json"
+statsDir = "telegram_bot/src/utils/stats.json"
+playDateDir = "telegram_bot/src/utils/playDate.json"
+
 try:
-    with open('utils/pidors.json', 'r') as pidorFile:
+    with open(pidorsDir, 'r') as pidorFile:
         chat_participants = json.load(pidorFile)  # Expected format: {chat_id: [user_ids]}
         # Convert each list of user_ids to a set for easier processing later
         for chat_id in chat_participants:
@@ -23,13 +28,13 @@ except (FileNotFoundError, json.JSONDecodeError):
     chat_participants = {}
 
 try:
-    with open('utils/stats.json', 'r') as statsFile:
+    with open(statsDir, 'r') as statsFile:
         game_stats = json.load(statsFile)
 except (FileNotFoundError, json.JSONDecodeError):
     game_stats = {}
 
 try:
-    with open('utils/playDate.json', 'r') as dayFile:
+    with open(playDateDir, 'r') as dayFile:
         last_played_date_raw = json.load(dayFile)  # Expected format: {chat_id: "YYYY-MM-DD"}
         
         # Convert date strings to datetime.date objects
@@ -59,7 +64,7 @@ async def register(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pidor_counts[chat_id][user_id] = 0  # Initialize pidor count for the user
         await update.message.reply_text(f"{user_name}, ты теперь участвуешь в игре! ✨")
 
-        with open('utils/pidors.json', 'w') as userFile:
+        with open(pidorsDir, 'w') as userFile:
             chat_participants_serializable = {chat_id: list(users) for chat_id, users in chat_participants.items()}
             json.dump(chat_participants_serializable, userFile, indent=4)
 
@@ -156,10 +161,10 @@ async def pidor_day(update: Update, context: ContextTypes.DEFAULT_TYPE):
     }
 
     # Save the updated last_played_date to the file
-    with open('utils/playDate.json', 'w') as dayFile:
+    with open(playDateDir, 'w') as dayFile:
         json.dump(last_played_date_serializable, dayFile, indent=4)
 
-    with open('utils/stats.json', 'w') as statsFile:
+    with open(statsDir, 'w') as statsFile:
         json.dump(game_stats, statsFile, indent=4)
 
 
@@ -185,4 +190,4 @@ async def pidor_count(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Send message for last played game
     await update.message.reply_text(f"📆 Последняя игра: {last_played_date[chat_id]}")
     # Send message for total amount of games played
-    await update.message.reply_text(f"#️⃣#️ Игр согранно: {game_stats[chat_id]}")
+    await update.message.reply_text(f"#️⃣ Игр согранно: {game_stats[chat_id]}")
