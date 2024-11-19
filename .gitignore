@@ -2,3 +2,6 @@
 /.env
 /Untitled-1.py
 Untitled-1.py
+telegram_bot/src/utils/pidors.json
+telegram_bot/src/utils/playDate.json
+telegram_bot/src/utils/stats.json

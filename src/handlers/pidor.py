@@ -4,6 +4,7 @@ import datetime
 from telegram import Update
 from telegram.ext import ContextTypes
 import json
+import os
 
 # Placeholder for "пидор дня" logic and helper functions here
 # Example functions: `register`, `pidor_day`, `pidor_count`
@@ -17,6 +18,25 @@ userUpdate = False
 pidorsDir = "telegram_bot/src/utils/pidors.json"
 statsDir = "telegram_bot/src/utils/stats.json"
 playDateDir = "telegram_bot/src/utils/playDate.json"
+
+# Default content for each JSON file
+default_pidors = {}
+default_stats = {}
+default_play_date = {}
+
+# Function to ensure the JSON files exist
+def ensure_json_file(filepath, default_content):
+    os.makedirs(os.path.dirname(filepath), exist_ok=True)  # Ensure the directory exists
+    if not os.path.exists(filepath):
+        with open(filepath, 'w') as file:
+            json.dump(default_content, file, indent=4)
+            print(f"Created missing JSON file: {filepath}")
+
+# Ensure all JSON files are initialized
+ensure_json_file(pidorsDir, default_pidors)
+ensure_json_file(statsDir, default_stats)
+ensure_json_file(playDateDir, default_play_date)
+
 
 try:
     with open(pidorsDir, 'r') as pidorFile:
