@@ -3,12 +3,42 @@ import asyncio
 import datetime
 from telegram import Update
 from telegram.ext import ContextTypes
+import json
 
 # Placeholder for "пидор дня" logic and helper functions here
 # Example functions: `register`, `pidor_day`, `pidor_count`
 chat_participants = {}  # Format: {chat_id: set(user_ids)}
 last_played_date = {}   # Format: {chat_id: last_played_date}
 pidor_counts = {}
+game_stats = {} # Format: {chat_id: games played(int)}
+userUpdate = False
+
+try:
+    with open('utils/pidors.json', 'r') as pidorFile:
+        chat_participants = json.load(pidorFile)  # Expected format: {chat_id: [user_ids]}
+        # Convert each list of user_ids to a set for easier processing later
+        for chat_id in chat_participants:
+            chat_participants[chat_id] = set(chat_participants[chat_id])
+except (FileNotFoundError, json.JSONDecodeError):
+    chat_participants = {}
+
+try:
+    with open('utils/stats.json', 'r') as statsFile:
+        game_stats = json.load(statsFile)
+except (FileNotFoundError, json.JSONDecodeError):
+    game_stats = {}
+
+try:
+    with open('utils/playDate.json', 'r') as dayFile:
+        last_played_date_raw = json.load(dayFile)  # Expected format: {chat_id: "YYYY-MM-DD"}
+        
+        # Convert date strings to datetime.date objects
+        last_played_date = {
+            chat_id: datetime.strptime(date_str, "%Y-%m-%d").date()
+            for chat_id, date_str in last_played_date_raw.items()
+        }
+except (FileNotFoundError, json.JSONDecodeError):
+    last_played_date = {}
 
 async def register(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.message.chat_id
@@ -29,6 +59,10 @@ async def register(update: Update, context: ContextTypes.DEFAULT_TYPE):
         pidor_counts[chat_id][user_id] = 0  # Initialize pidor count for the user
         await update.message.reply_text(f"{user_name}, ты теперь участвуешь в игре! ✨")
 
+        with open('utils/pidors.json', 'w') as userFile:
+            chat_participants_serializable = {chat_id: list(users) for chat_id, users in chat_participants.items()}
+            json.dump(chat_participants_serializable, userFile, indent=4)
+
 # Command to play the "пидор дня" game
 async def pidor_day(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.message.chat_id
@@ -38,14 +72,18 @@ async def pidor_day(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if chat_id in last_played_date and last_played_date[chat_id] == current_date:
         await update.message.reply_text("Эта игра уже была проведена сегодня. Приходите завтра! 😊")
         return
-
+    
     # Ensure there are participants in this chat
     if chat_id not in chat_participants or not chat_participants[chat_id]:
         await update.message.reply_text("Ой! Никто еще не зарегистрировался, нэ~ 😅")
         return
-
+    
     # Save the last played date as today for this chat
     last_played_date[chat_id] = current_date
+    # Add current game to the stats variable
+    if chat_id not in game_stats:
+        game_stats[chat_id] = 0
+    game_stats[chat_id] += 1
 
     # Pools of possible messages for each step in the detection process, in Moka's style
     init_messages = [
@@ -99,12 +137,31 @@ async def pidor_day(update: Update, context: ContextTypes.DEFAULT_TYPE):
     pidor_id = random.choice(list(chat_participants[chat_id]))
     pidor_name = await context.bot.get_chat_member(update.effective_chat.id, pidor_id)
 
+    # Ensure pidor_counts is initialized
+    if chat_id not in pidor_counts:
+        pidor_counts[chat_id] = {}
+    if pidor_id not in pidor_counts[chat_id]:
+        pidor_counts[chat_id][pidor_id] = 0
     # Increment the pidor count for the selected user
     pidor_counts[chat_id][pidor_id] += 1
     
     mention = f"[{pidor_name.user.first_name}](tg://user?id={pidor_id})"
 
     await context.bot.send_message(chat_id=chat_id, text=f"✨ Сегодняшний пидор дня: {mention}! Поздравляю~ 💖😹", parse_mode="Markdown")
+   
+   # Updating the json files
+    last_played_date_serializable = {
+    chat_id: date_obj.strftime("%Y-%m-%d")
+    for chat_id, date_obj in last_played_date.items()
+    }
+
+    # Save the updated last_played_date to the file
+    with open('utils/playDate.json', 'w') as dayFile:
+        json.dump(last_played_date_serializable, dayFile, indent=4)
+
+    with open('utils/stats.json', 'w') as statsFile:
+        json.dump(game_stats, statsFile, indent=4)
+
 
 # Command to display each member's "пидор дня" count
 async def pidor_count(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -122,5 +179,10 @@ async def pidor_count(update: Update, context: ContextTypes.DEFAULT_TYPE):
     for user_id, count in pidor_counts[chat_id].items():
         user = await context.bot.get_chat_member(chat_id, user_id)
         count_messages.append(f"{user.user.first_name}: {count} раз(а)")
-
-    await update.message.reply_text("\n".join(count_messages)) 
+    
+    # Send message for pidor stats
+    await update.message.reply_text("\n".join(count_messages))
+    # Send message for last played game
+    await update.message.reply_text(f"📆 Последняя игра: {last_played_date[chat_id]}")
+    # Send message for total amount of games played
+    await update.message.reply_text(f"#️⃣#️ Игр согранно: {game_stats[chat_id]}")
