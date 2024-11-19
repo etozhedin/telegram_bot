@@ -15,9 +15,9 @@ game_stats = {} # Format: {chat_id: games played(int)}
 userUpdate = False
 
 # Initialise directory variables for json files
-pidorsDir = "src/utils/pidors.json"
-statsDir = "src/utils/stats.json"
-playDateDir = "src/utils/playDate.json"
+pidorsDir = "./src/utils/pidors.json"
+statsDir = "./src/utils/stats.json"
+playDateDir = "./src/utils/playDate.json"
 
 # Default content for each JSON file
 default_pidors = {}
@@ -206,8 +206,4 @@ async def pidor_count(update: Update, context: ContextTypes.DEFAULT_TYPE):
         count_messages.append(f"{user.user.first_name}: {count} раз(а)")
     
     # Send message for pidor stats
-    await update.message.reply_text("\n".join(count_messages))
-    # Send message for last played game
-    await update.message.reply_text(f"📆 Последняя игра: {last_played_date[chat_id]}")
-    # Send message for total amount of games played
-    await update.message.reply_text(f"#️⃣ Игр согранно: {game_stats[chat_id]}")
+    await update.message.reply_text("\n".join(count_messages)+f"\n📆 Последняя игра: {last_played_date[chat_id]}\n#️⃣ Игр согранно: {game_stats[chat_id]}")
