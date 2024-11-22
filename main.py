@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 import os
 
 from src.handlers.basic import start, help_command
-from src.handlers.moka import cherish, magnetic, moka, handle_message
+from src.handlers.moka import cherish, clear_conversation, magnetic, moka, handle_message
 from src.handlers.pidor import register, pidor_day, pidor_count
 from src.handlers.transcription import transcribe_voice, transcribe_command
 
@@ -31,6 +31,7 @@ def main():
 
     application.add_handler(MessageHandler(filters.VOICE, transcribe_voice))
     application.add_handler(CommandHandler("transcribe_command", help_command))
+    application.add_handler(CommandHandler("clear", clear_conversation))
 
     application.run_polling()
 
