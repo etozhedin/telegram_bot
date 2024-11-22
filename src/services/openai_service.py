@@ -15,7 +15,7 @@ async def get_gpt_response(conversation_history):
     messages = [{"role": "system", "content": EVIL_MOKA}] + conversation_history
 
     data = {
-        "model": "gpt-4o",
+        "model": "gpt-4o-mini",
         "messages": messages
     }
 
