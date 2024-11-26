@@ -1,0 +1,7 @@
+python-telegram-bot==20.5
+requests
+python-dotenv
+openai
+whisper
+torch
+torchaudio

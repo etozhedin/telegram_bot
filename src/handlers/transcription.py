@@ -26,7 +26,7 @@ async def transcribe_voice(update: Update, context: ContextTypes.DEFAULT_TYPE, m
     os.remove(wav_path)  # Clean up WAV file after processing
     user = update.message.reply_to_message.from_user if update.message.reply_to_message else update.message.from_user # Get the user who sent the original message
     user_name = user.first_name if user.first_name else user.username or "этот еблан"
-    # Send the transcription result
+    # Send the transcription resultа
     transcript = result.get('text', 'Could not transcribe the audio.')
     cust_message = f"Бля, {user_name} шлет войсы...\n вот кароче, что он сказал:\n '{transcript}'"
     await update.message.reply_text(cust_message)
