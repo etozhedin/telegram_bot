@@ -8,8 +8,8 @@ The bot supports:
 - core commands: `/start`, `/help`
 - OpenAI + DeepSeek integration: `/openai`, `/deepseek`, `/check_api`
 - moka suite: `/cherish`, `/magnetic`, `/moka`, `/clear`
-- pidor game: `/register`, `/pidorgame`, `/pidor_count`
-- voice transcription: `/huh` in reply to a voice message + voice messages for transcription
+- mini game: `/register`, `/pidorgame`, `/pidor_count`
+- voice transcription: send a voice message or reply to one with `/huh`
 
 Entrypoint: `main.py` with polling loop.
 
@@ -17,8 +17,8 @@ Entrypoint: `main.py` with polling loop.
 
 1. Clone repository:
 
-- `git clone <repo-url>`
-- `cd telegram`
+- `git clone https://github.com/etozhedin/telegram_bot.git`
+- `cd telegram_bot`
 
 2. Create virtual environment:
 
@@ -33,7 +33,7 @@ source venv/bin/activate
 pip install -r requirements.txt
 ```
 
-4. Create `.env` file:
+4. Copy `.env.example` to `.env`. Set the required Telegram token and the keys for the providers you use.
 
 ```bash
 API_TOKEN=<your-telegram-bot-token>
@@ -68,7 +68,7 @@ python main.py
 - SQLite stores each chat’s provider. The last five exchanges stay in memory until restart. Switching providers shares this history. Use `/clear` before switching to start fresh.
 - `src/utils/search.py` indexes the public facts in `knowledge.py` on first use. FastEmbed downloads MiniLM and falls back to keyword matching if initialization fails.
 - `src/services/speech.py` loads Whisper large on the first voice message. Allow time and disk space for the initial model downloads.
-- On first startup, SQLite imports registrations, win counts, game totals and dates from the four JSON files in `src/utils/`. It leaves the files untouched. Later starts use only `data/bot.sqlite3`. Stop the old bot before migrating. Back up the database with the bot stopped and keep it outside Git. The Compose bind mount persists it on the host. Run one instance per database.
+- On first startup, SQLite imports registrations, win counts, game totals and dates from `pidors.json`, `playerStats.json`, `stats.json` and `playDate.json` in `src/utils/`. It leaves the files untouched. Later starts use only `data/bot.sqlite3`. Stop the old bot before migrating. Back up the database with the bot stopped and keep it outside Git. The Compose bind mount persists it on the host. Run one instance per database.
 
 Run `python -m unittest discover -s tests` to test locally. Semantic search tests need the MiniLM download or a populated cache.
 
