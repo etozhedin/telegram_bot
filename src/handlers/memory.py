@@ -15,10 +15,13 @@ def consent(db, chat, user):
 
 def activate(db, chat, user):
     with db:
-        db.execute("""INSERT INTO memory(chat_id,user_id,approved_provider) VALUES(?,?,?)
-            ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=1,approved_provider=excluded.approved_provider""",
-            (chat, user, provider_for(db, chat, DEFAULT_PROVIDER)))
+        _activate(db, chat, user)
 
+
+def _activate(db, chat, user):
+    db.execute("""INSERT INTO memory(chat_id,user_id,approved_provider) VALUES(?,?,?)
+        ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=1,approved_provider=excluded.approved_provider""",
+        (chat, user, provider_for(db, chat, DEFAULT_PROVIDER)))
 
 
 def identity(update, context):
@@ -29,12 +32,38 @@ def identity(update, context):
 
 
 LABELS = {"interest": "Интерес", "preference": "Предпочтение", "joke": "Шутка"}
-PRIVATE = re.compile(r"@|https?://|\d{5}|(?:\d[ ()+-]*){7}|парол|токен|password|api.key|secret", re.I)
+PRIVATE = re.compile(r"@|https?://|\d{5}|(?:\d[ ()+-]*){7}|\b(?:пин|pin)(?:\b|(?=\d))|парол|токен|password|api.key|secret", re.I)
+
+
+ADDRESS = r"(?:зови|называй) меня [а-яёa-z]+(?:-[а-яёa-z]+)?"
+PREFERENCE = re.compile(
+    rf"(?:(?:привет|здравствуй|спасибо)[!, ]+)?(?:пожалуйста,? )?(?:я )?"
+    rf"(?P<fact>{ADDRESS}|предпочитаю [\w-]+(?: [\w-]+){{0,4}})[!.]*", re.I
+)
 
 
 def merge(learned, changes, text):
     if not isinstance(changes, list) or PRIVATE.search(text):
         return learned
+    explicit = PREFERENCE.fullmatch(text.strip())
+    if explicit:
+        if re.search(r"\b(?:или|ли|нет|если|но|потому|хотя|сегодня|завтра|вчера|сейчас|потом|"
+                     r"позже|утром|вечером|временно|пока|не|ни)\b", text, re.I):
+            return learned
+        fact = explicit["fact"]
+
+        def confirms(candidate):
+            if not isinstance(candidate, dict) or candidate.get("kind") != "preference":
+                return False
+            phrase = candidate.get("quote")
+            if not isinstance(phrase, str) or phrase not in text:
+                return False
+            match = PREFERENCE.fullmatch(phrase.strip())
+            return match and match["fact"] == fact
+
+        if changes and not any(confirms(candidate) for candidate in changes[:2]):
+            return learned
+        changes = [{"kind": "preference", "quote": fact}]
     for item in changes[:2]:
         if not isinstance(item, dict):
             continue
@@ -44,46 +73,60 @@ def merge(learned, changes, text):
         quote = quote.strip()
         if not 3 <= len(quote) <= 100 or quote not in text or not quote.isprintable():
             continue
-        if re.search(r'["«»“”?!]|\b(?:сказал\w*|шучу|сарказм|якобы|он|она|они)\b', text, re.I):
+        if re.search(r'["«»“”?]|\b(?:сказал\w*|шучу|сарказм|якобы|он|она|они)\b', text, re.I):
             continue
         if not re.search(r"(?<!\w)" + re.escape(quote) + r"(?!\w)", text):
             continue
         if re.search(r"\b(?:не|ни|никогда|перестал\w*|not|never|don't)\b", text, re.I) and not re.search(r"\b(?:не|ни|никогда|перестал\w*|not|never|don't)\b", quote, re.I):
             continue
+        if "!" in text and not (explicit and quote == explicit["fact"]):
+            continue
         note = f"{LABELS[kind]} — {quote}"
         if any(note.casefold() == old.casefold() for old in learned):
+            continue
+        if kind == "preference" and explicit and quote == explicit["fact"] and re.fullmatch(ADDRESS, quote, re.I):
+            prefix = LABELS[kind] + " — "
+            learned = [n for n in learned if not (n.startswith(prefix) and re.fullmatch(ADDRESS, n[len(prefix):], re.I))]
+            learned.append(note)
             continue
         previous = item.get("replaces")
         if previous is not None:
             if previous not in learned or not previous.startswith(LABELS[kind] + " — "):
                 continue
-            overlap = set(previous.casefold().split()[2:]) & set(quote.casefold().split())
-            if not overlap.difference({"я", "не", "люблю", "мне", "нравится", "очень", "хочу", "предпочитаю"}):
-                continue
-            learned.remove(previous)
+            # A shared verb alone does not identify the preference being withdrawn.
+            old_fact = previous.split(" — ", 1)[1].casefold().removeprefix("я ")
+            new_fact = re.sub(r"^(?:я )?(?:больше )?не ", "", quote.casefold())
+            if new_fact != quote.casefold() and new_fact == old_fact:
+                learned = [body for body in learned if body != previous]
+            else:
+                # A new affirmative interest may coexist with an earlier one.
+                if kind != "interest" or len(learned) >= 8 or re.search(r"\b(?:не|ни)\b", text, re.I):
+                    continue
+                words = old_fact.split()
+                if len(words) < 3 or words[:2] != quote.casefold().split()[:2]:
+                    continue
         learned.append(note)
     return learned[-8:]
 
 
 def observe(db, chat, user, text, changes=None):
-    enabled, *_, learned = profile(db, chat, user)
-    if not enabled:
+    if not consent(db, chat, user):
         return
-    old = list_notes(db, chat, user, "auto")
-    learned = merge([note for _, note in old], changes, text)
+    old = dict(list_notes(db, chat, user, "auto"))
+    learned = merge(list(old.values()), changes, text)
     text = re.sub(r"@\w+", "", text).strip()
     if not text:
         return
     short = len(text) <= 60
     emoji = bool(re.search(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]", text))
     with db:
-        for number, body in old:
+        for number, body in old.items():
             if body not in learned:
                 db.execute("DELETE FROM memory_notes WHERE id=?", (number,))
         for body in learned:
-            if body not in dict(old).values():
+            if body not in old.values():
                 add_note(db, chat, user, "auto", body)
-        activate(db, chat, user)
+        _activate(db, chat, user)
         db.execute("""INSERT INTO memory(chat_id,user_id,turns,short,emoji) VALUES(?,?,1,?,?)
             ON CONFLICT(chat_id,user_id) DO UPDATE SET turns=turns+1,
             short=short+excluded.short, emoji=emoji+excluded.emoji WHERE enabled=1""",
@@ -135,8 +178,8 @@ async def remember(update, context):
     elif len(notes) >= 10:
         reply = "У тебя уже 10 заметок. Удали одну командой /forget номер."
     else:
-        activate(db, chat, user)
         with db:
+            _activate(db, chat, user)
             add_note(db, chat, user, "manual", note)
         reply = "Запомнила для этого чата. Заметка будет доступна выбранному ИИ. Удалить — /forget."
     await update.effective_message.reply_text(reply)

@@ -1,5 +1,7 @@
 import asyncio
+import logging
 import os
+import sys
 from weakref import WeakValueDictionary
 
 import httpx
@@ -8,14 +10,17 @@ from telegram.ext import Application, BaseUpdateProcessor, CommandHandler, Messa
 
 from src.services.metrics import timing
 from src import database
-from src.handlers import basic, memory, moka, pidor, transcription
+from src.handlers import basic, memory, moka, pidor
+# from src.handlers import transcription  # Whisper is disabled on the low-memory VPS.
 
 
 class ChatProcessor(BaseUpdateProcessor):
     """Preserve update order within each chat while other chats make progress."""
 
     def __init__(self):
-        super().__init__(max_concurrent_updates=8)
+        # PTB counts queued updates too. Limit active work only after the chat lock.
+        super().__init__(max_concurrent_updates=sys.maxsize)
+        self.active = asyncio.Semaphore(8)
         self.locks = WeakValueDictionary()
 
     async def initialize(self):
@@ -25,14 +30,20 @@ class ChatProcessor(BaseUpdateProcessor):
         pass
 
     async def do_process_update(self, update, coroutine):
-        chat = update.effective_chat
-        lock = self.locks.setdefault(chat.id if chat else None, asyncio.Lock())
-        with timing("chat_wait"):
-            await lock.acquire()
         try:
-            await coroutine
+            chat = update.effective_chat
+            lock = self.locks.setdefault(chat.id if chat else None, asyncio.Lock())
+            with timing("chat_wait"):
+                await lock.acquire()
+            try:
+                async with self.active:
+                    await coroutine
+            finally:
+                lock.release()
         finally:
-            lock.release()
+            # Cancellation while waiting leaves the handler coroutine unstarted.
+            if asyncio.iscoroutine(coroutine):
+                coroutine.close()
 
 
 async def startup(application):
@@ -49,6 +60,10 @@ async def shutdown(application):
         await client.aclose()
 
 
+async def log_update_error(update, context):
+    logging.error("Update failed (%s)", type(context.error).__name__)
+
+
 def build_application(token):
     app = (
         Application.builder()
@@ -60,6 +75,7 @@ def build_application(token):
         .post_shutdown(shutdown)
         .build()
     )
+    app.add_error_handler(log_update_error)
     commands = {
         "start": basic.start,
         "help": basic.help_command,
@@ -76,18 +92,17 @@ def build_application(token):
         "register": pidor.register,
         "pidorgame": pidor.pidor_day,
         "pidor_count": pidor.pidor_count,
-        "huh": transcription.transcribe_command,
-        "transcribe_command": transcription.transcribe_command,
+        # "huh": transcription.transcribe_command,
+        # "transcribe_command": transcription.transcribe_command,
     }
     for command, handler in commands.items():
-        app.add_handler(CommandHandler(command, handler))
-    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, moka.handle_message))
-    app.add_handler(MessageHandler(filters.VOICE, transcription.transcribe_voice))
+        app.add_handler(CommandHandler(command, handler, filters=filters.UpdateType.MESSAGE))
+    app.add_handler(MessageHandler(filters.UpdateType.MESSAGE & filters.TEXT & ~filters.COMMAND, moka.handle_message))
+    # app.add_handler(MessageHandler(filters.VOICE, transcription.transcribe_voice))
     return app
 
 
 def main():
-    import logging
     logging.basicConfig(level=logging.INFO)
     logging.getLogger("httpx").setLevel(logging.WARNING)
     load_dotenv()

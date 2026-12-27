@@ -1,3 +1,4 @@
+import sqlite3
 import logging
 import os
 from telegram.error import TelegramError
@@ -9,6 +10,7 @@ from telegram.constants import ChatAction
 
 from src import database
 from src.services.ai import DEFAULT_PROVIDER, generate_reply
+from src.utils.greeting import trivial
 from . import memory
 from .basic import reply_long
 
@@ -51,7 +53,12 @@ async def deepseek_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await set_api_preference(update, context, 'deepseek')
 
 async def check_api(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    provider = database.provider_for(context.bot_data["db"], update.effective_chat.id, DEFAULT_PROVIDER)
+    try:
+        provider = database.provider_for(context.bot_data["db"], update.effective_chat.id, DEFAULT_PROVIDER)
+    except sqlite3.Error:
+        logging.warning("Provider lookup failed")
+        await update.effective_message.reply_text("Не получилось проверить настройки чата.")
+        return
     await update.effective_message.reply_text(f"Сейчас использую {provider.upper()}.")
 
 
@@ -76,10 +83,6 @@ async def moka(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chosen_gif = random.choice(gifs)
     await context.bot.send_animation(chat_id=update.effective_chat.id, animation=chosen_gif)
 
-def trivial(text):
-    return bool(re.fullmatch(r"(?:привет|спасибо|здравствуй|hello|hi|thanks)[!.]*", text.casefold()))
-
-
 def addressed_to_bot(message, bot, chat):
     if not message.text or message.text.startswith("/"):
         return False
@@ -95,7 +98,12 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not key or not addressed_to_bot(message, context.bot, update.effective_chat.id):
         return
 
-    provider = database.provider_for(context.bot_data["db"], update.effective_chat.id, DEFAULT_PROVIDER)
+    try:
+        provider = database.provider_for(context.bot_data["db"], update.effective_chat.id, DEFAULT_PROVIDER)
+    except sqlite3.Error:
+        logging.warning("Provider lookup failed")
+        await update.effective_message.reply_text("Не получилось проверить настройки чата.")
+        return
     history = context.chat_data.get("history", [])
     question = {
         "role": "user",
@@ -103,26 +111,38 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "sender": {"name": sender.first_name or sender.username or "Unknown"},
     }
     try:
-        profile = memory.describe(*key) if key else None
-    except (ValueError, TypeError):
+        allowed = memory.consent(*key)
+        profile = memory.describe(*key) if allowed else None
+    except (ValueError, TypeError, sqlite3.Error):
+        allowed = False
         logging.warning("Invalid memory data")
         key = profile = None
     original = re.sub(rf"@{re.escape(context.bot.username)}\b", "", message.text, flags=re.I).strip()
-    learn = bool(key and memory.consent(*key) and original
+    learn = bool(allowed and original
                  and not getattr(message, "forward_date", None) and not memory.PRIVATE.search(original))
-    if os.getenv("MOKA_SKIP_GREETING") == "1" and trivial(original):
+    if os.getenv("MOKA_SKIP_GREETING", "1") == "1" and trivial(original):
         learn = False
     request = {**question, "profile": profile, "learn": learn}
-    await context.bot.send_chat_action(chat_id=update.effective_chat.id, action=ChatAction.TYPING)
+    try:
+        await context.bot.send_chat_action(chat_id=update.effective_chat.id, action=ChatAction.TYPING)
+    except TelegramError:
+        logging.warning("Typing indicator failed")
     result = await generate_reply(context.bot_data["http"], provider, history + [request])
     if result is None:
         await message.reply_text("Не получилось получить ответ. Попробуй чуть позже.")
         return
 
     answer, changes = result
-    await reply_long(message, answer)
+    try:
+        await reply_long(message, answer)
+    except TelegramError:
+        logging.warning("Reply delivery failed")
+        return
     if key and not getattr(message, "forward_date", None):
-        memory.observe(*key, original, changes if learn else None)
+        try:
+            memory.observe(*key, original, changes if learn else None)
+        except sqlite3.Error:
+            logging.warning("Memory write failed after delivery")
     history.extend([{**question, "owner": sender.id},
                     {"role": "assistant", "content": answer, "owner": sender.id}])
     context.chat_data["history"] = history[-HISTORY_LIMIT:]

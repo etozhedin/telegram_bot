@@ -15,7 +15,7 @@ PROVIDERS = {
 }
 
 
-async def generate_reply(client: httpx.AsyncClient, provider: str, history: list) -> tuple[str, list] | None:
+async def generate_reply(client: httpx.AsyncClient, provider: str, history: list) -> tuple[str, list | None] | None:
     if provider not in PROVIDERS:
         return None
     options = PROVIDERS[provider]
@@ -41,16 +41,25 @@ async def generate_reply(client: httpx.AsyncClient, provider: str, history: list
         if not isinstance(body, dict):
             return None
         usage(provider, body.get("usage"))
-        content = body["choices"][0]["message"]["content"]
+        choice = body["choices"][0]
+        if not isinstance(choice, dict) or choice.get("finish_reason") not in (None, "stop"):
+            logging.warning("Incomplete response from %s", provider)
+            return None
+        content = choice["message"]["content"]
         changes = []
         if learn:
             payload = json.loads(content)
             if not isinstance(payload, dict):
                 return None
             content = payload["reply"]
-            changes = payload.get("memories", [])
+            changes = payload.get("memories")
         if isinstance(content, str) and content.strip():
-            valid = [item for item in changes if isinstance(item, dict)] if isinstance(changes, list) else []
+            valid = None
+            if isinstance(changes, list):
+                items = [item for item in changes if isinstance(item, dict)
+                         and isinstance(item.get("kind"), str) and isinstance(item.get("quote"), str)]
+                if not changes or items:
+                    valid = items
             return content.strip(), valid
         logging.warning("Empty reply from %s", provider)
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError) as error:

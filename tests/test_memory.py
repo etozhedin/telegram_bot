@@ -281,3 +281,31 @@ class MemoryTests(unittest.IsolatedAsyncioTestCase):
         old = ["Интерес — люблю кофе"]
         item = {"kind":"interest","quote":"люблю шахматы","replaces":old[0]}
         self.assertEqual(memory.merge(old.copy(),[item],"люблю шахматы"),old)
+
+    async def test_greeting_and_name_without_model_notes(self):
+        from unittest.mock import patch
+        from src.handlers import moka
+        import os
+
+        self.update.effective_user.first_name = "A"
+        message = self.update.effective_message
+        message.reply_to_message = None
+        self.ctx.bot = Obj(username="bot", send_chat_action=AsyncMock())
+        self.ctx.bot_data["http"] = None
+        with patch.dict("os.environ"), patch.object(
+            moka, "generate_reply", return_value=("ок", [])
+        ) as reply:
+            os.environ.pop("MOKA_SKIP_GREETING", None)
+            for text, learn in [("привет!", False), ("Привет, зови меня Дэн!", True),
+                                ("называй меня Саша", True), ("спасибо", False)]:
+                message.text = "@bot " + text
+                await moka.handle_message(self.update, self.ctx)
+                self.assertEqual(reply.await_args.args[-1][-1]["learn"], learn)
+            profile = reply.await_args.args[-1][-1]["profile"]
+            self.assertIn("Саша", profile)
+            self.assertNotIn("Дэн", profile)
+
+    def test_direct_preference(self):
+        for text in ("не зови меня Дэн", "зови меня Дэн?", "она просит зови меня Дэн", "зови меня Дэн, шучу"):
+            self.assertEqual(memory.merge([], [], text), [])
+        self.assertEqual(memory.merge([], [], "Я предпочитаю чай"), ["Предпочтение — предпочитаю чай"])

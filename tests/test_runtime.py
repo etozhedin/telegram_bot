@@ -1,4 +1,5 @@
 import asyncio
+import inspect
 import json
 import os
 import tempfile
@@ -8,6 +9,7 @@ from types import SimpleNamespace as Obj
 from unittest.mock import AsyncMock, patch
 
 import httpx
+from telegram.ext import BaseUpdateProcessor
 
 import main
 from src import database
@@ -16,6 +18,13 @@ from src.services.ai import generate_reply
 
 
 class RuntimeTests(unittest.IsolatedAsyncioTestCase):
+    def test_voice_handlers_disabled(self):
+        app = main.build_application("123:test")
+        callbacks = {handler.callback for group in app.handlers.values() for handler in group}
+        self.assertIn(moka.handle_message, callbacks)
+        self.assertNotIn(transcription.transcribe_voice, callbacks)
+        self.assertNotIn(transcription.transcribe_command, callbacks)
+
     async def test_chat_order(self):
         processor = main.ChatProcessor()
         release = asyncio.Event()
@@ -32,6 +41,60 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                  for i, chat in [(1, 1), (2, 1), (3, 2)]]
         await asyncio.wait_for(asyncio.gather(*tasks), 2)
         self.assertEqual(order, [1, 3, 2])
+
+    async def test_chat_http_capacity(self):
+        for chats, capacity in (([1] * 8 + [2], 2), (range(9), 8)):
+            with self.subTest(chats=chats):
+                processor = main.ChatProcessor()
+                release = asyncio.Event()
+                ready = asyncio.Event()
+                started = []
+
+                async def slow_http(request):
+                    started.append(request.url.path)
+                    if len(started) == capacity:
+                        ready.set()
+                    await release.wait()
+                    return httpx.Response(200)
+
+                async with httpx.AsyncClient(transport=httpx.MockTransport(slow_http)) as client:
+                    tasks = [asyncio.create_task(processor.process_update(
+                        Obj(effective_chat=Obj(id=chat)), client.get(f"https://test/{i}")))
+                        for i, chat in enumerate(chats)]
+                    try:
+                        await asyncio.wait_for(ready.wait(), 2)
+                        self.assertEqual(len(started), capacity)
+                        if capacity == 2:
+                            self.assertEqual(started, ["/0", "/8"])
+                    finally:
+                        release.set()
+                        await asyncio.gather(*tasks)
+                self.assertEqual(len(started), 9)
+
+    async def test_chat_cancellation(self):
+        processor = main.ChatProcessor()
+        update = Obj(effective_chat=Obj(id=1))
+        entered = asyncio.Event()
+
+        async def wait():
+            entered.set()
+            await asyncio.Event().wait()
+
+        async with processor:
+            active = asyncio.create_task(processor.process_update(update, wait()))
+            queued = wait()
+            pending = asyncio.create_task(processor.process_update(update, queued))
+            try:
+                await asyncio.wait_for(entered.wait(), 2)
+                pending.cancel()
+                with self.assertRaises(asyncio.CancelledError):
+                    await pending
+                self.assertEqual(inspect.getcoroutinestate(queued), inspect.CORO_CLOSED)
+            finally:
+                active.cancel()
+                await asyncio.gather(active, return_exceptions=True)
+            await asyncio.wait_for(processor.process_update(update, asyncio.sleep(0)), 2)
+        self.assertIs(main.ChatProcessor.process_update, BaseUpdateProcessor.process_update)
 
     async def test_providers(self):
         def respond(request):
@@ -125,7 +188,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                 for code in (401,429,503):
                     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(code))) as client:
                         self.assertIsNone(await generate_reply(client,provider,history))
-                for raw,expected in [('{"reply":"ok","memories":42}',("ok",[])),("{}",None),("[]",None),("bad",None)]:
+                for raw,expected in [('{"reply":"ok","memories":42}',("ok",None)),("{}",None),("[]",None),("bad",None)]:
                     body={"choices":[{"message":{"content":raw}}]}
                     async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(200,json=body))) as client:
                         self.assertEqual(await generate_reply(client,provider,history),expected)
@@ -157,7 +220,7 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
                 bot.username = "bot"
                 bot.send_chat_action = AsyncMock()
                 try:
-                    with patch.object(moka,"generate_reply",return_value=("ok",[])):
+                    with patch.object(moka,"generate_reply",return_value=("ok",None)):
                         await asyncio.wait_for(moka.handle_message(update,ctx),1)
                         message.reply_text.assert_awaited_once_with("ok")
                 finally:

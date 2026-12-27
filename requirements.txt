@@ -1,6 +1,6 @@
 python-telegram-bot==20.5
 httpx~=0.24.1
 python-dotenv
-openai-whisper
+# openai-whisper
 fastembed==0.10.0
 huggingface-hub==1.33.0

@@ -85,3 +85,42 @@ class DatabaseTests(unittest.TestCase):
                     db.backup(copy)
                     self.assertEqual(copy.execute("pragma integrity_check").fetchone(),("ok",))
                     self.assertEqual(list(db.iterdump()),list(copy.iterdump()))
+
+    def test_refuse_invalid_schema_before_start(self):
+        import sqlite3
+        folder = self.root / "data"
+        folder.mkdir()
+        path = folder / "bot.sqlite3"
+        with closing(sqlite3.connect(path)) as db:
+            for version, error in ((6, sqlite3.Error), (7, ValueError)):
+                db.execute(f"PRAGMA user_version={version}")
+                with self.assertRaises(error):
+                    storage.open_database(self.root, "existing")
+                self.assertEqual(db.execute("SELECT name FROM sqlite_master").fetchall(), [])
+            db.execute("PRAGMA user_version=0")
+        with closing(storage.open_database(self.root, "import")) as db:
+            before = list(db.iterdump())
+            for mode in ("new", "import"):
+                with self.assertRaises(ValueError):
+                    storage.open_database(self.root, mode)
+                self.assertEqual(list(db.iterdump()), before)
+            db.execute("ALTER TABLE draws DROP COLUMN confirmed")
+            damaged = list(db.iterdump())
+            with self.assertRaises(sqlite3.Error):
+                storage.open_database(self.root, "existing")
+            self.assertEqual(list(db.iterdump()), damaged)
+
+    def test_import_bad_id_and_retry(self):
+        import sqlite3
+        path = self.folder / "pidors.json"
+        for players in ('[null]', '[{}]', '[1,"1"]', '[1,1]', '[-1]', '[true]', '[1.0]', '[9223372036854775808]'):
+            path.write_text('{"-7":' + players + '}')
+            with self.assertRaises(ValueError):
+                storage.open_database(self.root, "import")
+            with closing(sqlite3.connect(self.root / "data/bot.sqlite3")) as db:
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (0,))
+                self.assertEqual(db.execute("SELECT name FROM sqlite_master").fetchall(), [])
+        path.write_text('{"-7":[1,"2"]}')
+        with closing(storage.open_database(self.root, "import")) as db:
+            self.assertEqual(set(storage.participants(db, -7)), {1, 2})
+            self.assertEqual(dict(storage.scores(db, -7)), {1: 4, 3: 0})

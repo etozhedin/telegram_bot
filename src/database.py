@@ -19,6 +19,8 @@ def open_database(root=ROOT, mode="auto"):
         with db:
             db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
+            if version and mode in ("new", "import"):
+                raise ValueError("Already initialized, use existing")
             if version == 0:
                 folder = root / "src" / "utils"
                 files = [(folder / f"{name}.json").is_file() for name in ("pidors","playerStats","stats","playDate")]
@@ -69,6 +71,17 @@ def open_database(root=ROOT, mode="auto"):
                 db.execute("PRAGMA user_version = 6")
             elif version != 6:
                 raise ValueError(f"Unsupported database version {version}")
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            for columns, table in [
+                ("chat_id,provider,games,last_played", "chats"),
+                ("chat_id,user_id,registered,wins", "players"),
+                ("chat_id,user_id,enabled,approved_provider,turns,short,emoji", "memory"),
+                ("id,chat_id,user_id,source,body", "memory_notes"),
+                ("chat_id,day,winner_id,confirmed", "draws"),
+            ]:
+                if table not in tables:
+                    raise sqlite3.DatabaseError(f"Missing table {table}")
+                db.execute(f"SELECT {columns} FROM {table} LIMIT 0")
         return db
     except Exception:
         db.close()
@@ -76,11 +89,39 @@ def open_database(root=ROOT, mode="auto"):
 
 
 def migrate(db, folder):
+    def unique(pairs):
+        result = dict(pairs)
+        if len(result) != len(pairs):
+            raise ValueError("Duplicate JSON key")
+        return result
+
+    def identifier(value):
+        if type(value) not in (str, int):
+            raise ValueError("Invalid ID type")
+        number = int(value)
+        if str(number) != str(value) or not 0 < abs(number) < 2**63:
+            raise ValueError("Invalid ID")
+        return number
+
+    def player_id(value):
+        user = identifier(value)
+        if user < 0:
+            raise ValueError("Invalid user ID")
+        return user
+
+    def counter(value):
+        if type(value) is not int or not 0 <= value < 2**63:
+            raise ValueError("Invalid count")
+        return value
+
     def read(name):
         path = folder / (name + ".json")
         if not path.exists():
             return {}
-        return {int(k): v for k, v in json.loads(path.read_text()).items()}
+        data = json.loads(path.read_text(), object_pairs_hook=unique)
+        if not isinstance(data, dict):
+            raise ValueError("Expected chat mapping")
+        return {identifier(k): v for k, v in data.items()}
 
     participants = read("pidors")
     scores = read("playerStats")
@@ -100,11 +141,20 @@ def migrate(db, folder):
         PRIMARY KEY (chat_id, user_id)
     ) STRICT""")
     for chat in participants.keys() | scores.keys() | counts.keys() | dates.keys():
+        if not isinstance(participants.get(chat, []), list) or not isinstance(scores.get(chat, {}), dict):
+            raise ValueError("Invalid players")
+        if chat in counts:
+            counter(counts[chat])
+        if chat in dates and not isinstance(dates[chat], str):
+            raise ValueError("Invalid game date")
         day = date.fromisoformat(dates[chat]).isoformat() if chat in dates else None
         db.execute("INSERT INTO chats(chat_id,games,last_played) VALUES(?,?,?)",
                    (chat, counts.get(chat), day))
-        members = set(map(int, participants.get(chat, [])))
-        wins = {int(k): v for k, v in scores.get(chat, {}).items()}
+        players = participants.get(chat, [])
+        members = {player_id(user) for user in players}
+        if len(members) != len(players):
+            raise ValueError("Duplicate player ID")
+        wins = {player_id(k): counter(v) for k, v in scores.get(chat, {}).items()}
         db.executemany("INSERT INTO players VALUES(?,?,?,?)", [
             (chat, user, user in members, wins.get(user)) for user in members | wins.keys()
         ])

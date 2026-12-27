@@ -1,3 +1,5 @@
+from telegram.error import BadRequest
+from .basic import reply_long
 import random
 import asyncio
 import datetime
@@ -10,13 +12,24 @@ from src import database
 
 async def register(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chat_id = update.message.chat_id
-    user_id = update.message.from_user.id
-    user_name = update.message.from_user.first_name
+    sender = update.message.from_user
+    if getattr(update.message, "sender_chat", None) or not sender or getattr(sender, "is_bot", False):
+        return
+    user_id = sender.id
+    user_name = sender.first_name
 
     if database.register_player(context.bot_data["db"], chat_id, user_id):
         await update.message.reply_text(f"{user_name}, ты теперь участвуешь в игре! ✨")
     else:
         await update.message.reply_text(f"{user_name}, вы уже зарегистрированы для участия в игре! 🌟")
+
+
+async def member_name(bot, chat, user):
+    try:
+        member = await bot.get_chat_member(chat, user)
+        return member.user.first_name
+    except BadRequest:
+        return None
 
 
 async def pidor_day(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -83,9 +96,9 @@ async def pidor_day(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     # Randomly select the "пидор дня"
     pidor_id = database.reserve(db, chat_id, random.choice(participants), current_date)
-    pidor_name = await context.bot.get_chat_member(update.effective_chat.id, pidor_id)
+    pidor_name = await member_name(context.bot, chat_id, pidor_id)
 
-    mention = f'<a href="tg://user?id={pidor_id}">{escape(pidor_name.user.first_name)}</a>'
+    mention = f'<a href="tg://user?id={pidor_id}">{escape(pidor_name)}</a>' if pidor_name else "Участник"
     await context.bot.send_message(
         chat_id=chat_id,
         text=f"✨ Сегодняшний пидор дня: {mention}! Поздравляю~ 💖😹",
@@ -108,7 +121,7 @@ async def pidor_count(update: Update, context: ContextTypes.DEFAULT_TYPE):
     # Prepare the results message
     count_messages = ["📊 Статистика пидоров дня:"]
     for user_id, games_won in scores:
-        user = await context.bot.get_chat_member(chat_id, user_id)
-        count_messages.append(f"{user.user.first_name}: {games_won} раз(а)")
+        name = await member_name(context.bot, chat_id, user_id)
+        count_messages.append(f"{name or 'Участник'}: {games_won} раз(а)")
 
-    await update.message.reply_text("\n".join(count_messages)+f"\n\n📆 Последняя игра:{last_played or '—'}\n\n#️⃣ Игр сыграно:{games}")
+    await reply_long(update.message, "\n".join(count_messages)+f"\n\n📆 Последняя игра:{last_played or '—'}\n\n#️⃣ Игр сыграно:{games}")

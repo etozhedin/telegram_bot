@@ -5,13 +5,14 @@ import re
 from .constants import CHARACTER_DESCRIPTION
 from .knowledge import FACTS
 from .search import search
+from .greeting import trivial
 
 TOPICS = {
     "birthday": r"биограф|расскажи о себе|расскажи про себя|родил|день рожд|днюха|возраст|сколько тебе лет|birthday|about yourself",
-    "wallet": r"кошел|кошёл|потеря|теряешь|рассеян|wallet|lost",
+    "wallet": r"кошел|кошёл|потеряла кошел|теряешь|рассеян|wallet",
     "morning": r"минджу|минжу|будильник|проспа|просыпа|minju|alarm|overslept|민주",
     "food": r"юн(?:а|у|ы|ой|е)\b|кухн|готовишь|еда\b|еду любишь|поесть|блюд|yunah|food|cook|윤아",
-    "movie": r"фильм|кино|ужас|хоррор|мгл[аыуе]\b|посмотреть|movie|horror|film",
+    "movie": r"фильм|кино|ужас(?:ы|ов)\b|хоррор|мгл[аыуе]\b|посмотреть|movie|horror|film",
     "dance": r"танц|танец|хореограф|сцен|вокал|песн|петь|поёшь|поешь|прослушиван|danc|singing|stage|vocal|audition",
     "fans": r"фанат|фандом|фото|гллит|глитт|gllit|fans?\b|photo",
     "home": r"родом|откуда ты|где ты выросла|фукуок",
@@ -23,7 +24,7 @@ def build_messages(history):
     text = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
     text = re.sub(r"@\w+", "", text.casefold())
     try:
-        topics = search(text)
+        topics = [] if trivial(text.strip()) else search(text)
     except Exception as error:
         logging.warning("Search failed (%s)", type(error).__name__)
         topics = []
