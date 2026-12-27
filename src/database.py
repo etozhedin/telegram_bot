@@ -6,16 +6,27 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def open_database(root=ROOT):
+def open_database(root=ROOT, mode="auto"):
+    if mode not in ("existing", "import", "new", "auto"):
+        raise ValueError("Unknown database mode")
     directory = root / "data"
     directory.mkdir(mode=0o700, exist_ok=True)
-    db = sqlite3.connect(directory / "bot.sqlite3")
+    path = directory / "bot.sqlite3"
+    if mode == "existing" and not path.is_file():
+        raise FileNotFoundError("Restore data/bot.sqlite3 before starting")
+    db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True) if mode == "existing" else sqlite3.connect(path)
     try:
         with db:
             db.execute("BEGIN IMMEDIATE")
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version == 0:
-                migrate(db, root / "src" / "utils")
+                folder = root / "src" / "utils"
+                files = [(folder / f"{name}.json").is_file() for name in ("pidors","playerStats","stats","playDate")]
+                if mode == "existing" or (mode == "import" and not all(files)) or (any(files) and not all(files)):
+                    raise ValueError("Check database and legacy JSON files")
+                if mode not in ("auto", "import", "new") or (mode == "new" and any(files)):
+                    raise ValueError("Invalid initialization mode")
+                migrate(db, folder)
                 version = 1
             if version == 1:
                 db.execute("""CREATE TABLE memory (
@@ -31,8 +42,32 @@ def open_database(root=ROOT):
                 version = 2
             if version == 2:
                 db.execute("ALTER TABLE memory ADD COLUMN learned TEXT NOT NULL DEFAULT '[]'")
-                db.execute("PRAGMA user_version = 3")
-            elif version != 3:
+                version = 3
+            if version == 3:
+                db.execute("ALTER TABLE memory ADD COLUMN approved_provider TEXT CHECK(approved_provider IN ('openai','deepseek'))")
+                version = 4
+            if version == 4:
+                db.execute("""CREATE TABLE memory_notes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id INTEGER NOT NULL,
+                    user_id INTEGER NOT NULL, source TEXT NOT NULL, body TEXT NOT NULL
+                ) STRICT""")
+                db.execute("CREATE INDEX owner_notes ON memory_notes(chat_id,user_id,id)")
+                for chat, user, manual, auto in db.execute("SELECT chat_id,user_id,notes,learned FROM memory"):
+                    for source, raw in (("manual",manual), ("auto",auto)):
+                        notes = json.loads(raw)
+                        if not isinstance(notes, list) or not all(isinstance(n,str) for n in notes):
+                            raise ValueError("Invalid memory")
+                        for note in notes:
+                            add_note(db, chat, user, source, note)
+                        if [n for _, n in list_notes(db, chat, user, source)] != notes:
+                            raise ValueError("Migration mismatch")
+                db.execute("UPDATE memory SET notes='[]',learned='[]'")
+                version = 5
+            if version == 5:
+                db.execute("""CREATE TABLE draws(chat_id INTEGER, day TEXT, winner_id INTEGER NOT NULL,
+                    confirmed INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(chat_id,day)) STRICT""")
+                db.execute("PRAGMA user_version = 6")
+            elif version != 6:
                 raise ValueError(f"Unsupported database version {version}")
         return db
     except Exception:
@@ -82,6 +117,8 @@ def provider_for(db, chat, default):
 
 def set_provider(db, chat, provider):
     with db:
+        if provider_for(db, chat, "deepseek") != provider:
+            db.execute("UPDATE memory SET approved_provider=NULL WHERE chat_id=?", (chat,))
         db.execute("""INSERT INTO chats(chat_id,provider) VALUES(?,?)
                       ON CONFLICT(chat_id) DO UPDATE SET provider=excluded.provider""", (chat, provider))
 
@@ -108,14 +145,40 @@ def scores(db, chat):
                       (chat,)).fetchall()
 
 
+def reserve(db, chat, user, day):
+    with db:
+        return reserve_winner(db, chat, user, day)
+
+
+def reserve_winner(db, chat, user, day):
+    db.execute("INSERT INTO draws(chat_id,day,winner_id) VALUES(?,?,?) ON CONFLICT DO NOTHING",
+                   (chat,day,user))
+    return db.execute("SELECT winner_id FROM draws WHERE chat_id=? AND day=?", (chat,day)).fetchone()[0]
+
+
 def record_game(db, chat, user, day):
     with db:
+        if user != reserve_winner(db, chat, user, day):
+            raise ValueError("Unexpected winner")
+        if not db.execute("UPDATE draws SET confirmed=1 WHERE chat_id=? AND day=? AND confirmed=0",
+                          (chat,day)).rowcount:
+            return
         result = db.execute("""INSERT INTO chats(chat_id,games,last_played) VALUES(?,1,?)
             ON CONFLICT(chat_id) DO UPDATE SET games=COALESCE(games,0)+1,
-            last_played=excluded.last_played WHERE last_played IS NOT excluded.last_played""",
+            last_played=excluded.last_played WHERE last_played IS NULL OR last_played < excluded.last_played""",
             (chat, day))
         if result.rowcount:
             winner = db.execute("""UPDATE players SET wins=COALESCE(wins,0)+1
                 WHERE chat_id=? AND user_id=? AND registered=1""", (chat, user))
             if not winner.rowcount:
                 raise ValueError("Winner is not registered")
+
+
+def list_notes(db, chat, user, source):
+    return db.execute("""SELECT id,body FROM memory_notes
+        WHERE chat_id=? AND user_id=? AND source=? ORDER BY id""", (chat,user,source)).fetchall()
+
+
+def add_note(db, chat, user, source, body):
+    db.execute("INSERT INTO memory_notes(chat_id,user_id,source,body) VALUES(?,?,?,?)",
+               (chat,user,source,body))

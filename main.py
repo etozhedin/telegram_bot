@@ -6,6 +6,7 @@ import httpx
 from dotenv import load_dotenv
 from telegram.ext import Application, BaseUpdateProcessor, CommandHandler, MessageHandler, filters
 
+from src.services.metrics import timing
 from src import database
 from src.handlers import basic, memory, moka, pidor, transcription
 
@@ -25,12 +26,17 @@ class ChatProcessor(BaseUpdateProcessor):
 
     async def do_process_update(self, update, coroutine):
         chat = update.effective_chat
-        async with self.locks.setdefault(chat.id if chat else None, asyncio.Lock()):
+        lock = self.locks.setdefault(chat.id if chat else None, asyncio.Lock())
+        with timing("chat_wait"):
+            await lock.acquire()
+        try:
             await coroutine
+        finally:
+            lock.release()
 
 
 async def startup(application):
-    application.bot_data["db"] = database.open_database()
+    application.bot_data["db"] = database.open_database(mode=os.getenv("DB_MODE", "existing"))
     application.bot_data["http"] = httpx.AsyncClient(timeout=httpx.Timeout(45, connect=10))
 
 
@@ -81,6 +87,9 @@ def build_application(token):
 
 
 def main():
+    import logging
+    logging.basicConfig(level=logging.INFO)
+    logging.getLogger("httpx").setLevel(logging.WARNING)
     load_dotenv()
     token = os.getenv("API_TOKEN")
     if not token:

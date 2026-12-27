@@ -1,3 +1,4 @@
+import os
 from functools import lru_cache
 from threading import Lock
 
@@ -8,7 +9,7 @@ _recognition = Lock()
 def _model():
     import whisper
 
-    return whisper.load_model("large")
+    return whisper.load_model(os.getenv("WHISPER_MODEL", "large"))
 
 
 def transcribe(path: str) -> str:

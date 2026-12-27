@@ -106,3 +106,119 @@ class RuntimeTests(unittest.IsolatedAsyncioTestCase):
             await transcription.transcribe_voice(Obj(effective_message=message), Obj(bot=bot))
         self.assertFalse(paths[0].exists())
         message.reply_text.assert_awaited_once()
+
+    async def test_voice_limit(self):
+        bot = Obj(get_file=AsyncMock())
+        msg = Obj(voice=Obj(duration=9999,file_id="x"),reply_text=AsyncMock())
+        await transcription.transcribe_voice(Obj(effective_message=msg),Obj(bot=bot))
+        bot.get_file.assert_not_awaited()
+
+    async def test_address(self):
+        bot = Obj(username="bot",id=3)
+        for chat,text,expected in [(1,"привет",True),(-1,"@bot_test",False),(-1,"@BoT!",True),(-1,"текст",False)]:
+            self.assertEqual(moka.addressed_to_bot(Obj(text=text,reply_to_message=None),bot,chat),expected)
+
+    async def test_failure_contracts(self):
+        for provider in ("openai", "deepseek"):
+            history = [{"role":"user","sender":{"name":"A"},"content":"synthetic_marker","learn":True}]
+            with patch.dict(os.environ, {provider.upper()+"_API_KEY":"test"}), self.assertLogs(level="WARNING") as logs:
+                for code in (401,429,503):
+                    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(code))) as client:
+                        self.assertIsNone(await generate_reply(client,provider,history))
+                for raw,expected in [('{"reply":"ok","memories":42}',("ok",[])),("{}",None),("[]",None),("bad",None)]:
+                    body={"choices":[{"message":{"content":raw}}]}
+                    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda req: httpx.Response(200,json=body))) as client:
+                        self.assertEqual(await generate_reply(client,provider,history),expected)
+                self.assertNotIn("synthetic_marker",str(logs.output))
+
+    async def test_voice_capacity(self):
+        started = asyncio.Event()
+        release = asyncio.Event()
+        async def download(_):
+            started.set()
+            await release.wait()
+            return "clip"
+        bot = Obj(get_file=AsyncMock(return_value=Obj(download_to_drive=download)))
+        ctx = Obj(bot=bot,bot_data={})
+        def voice():
+            return Obj(effective_message=Obj(voice=Obj(file_id="x"),reply_text=AsyncMock()))
+        with patch.object(transcription,"transcribe",return_value="ok"):
+            jobs = [asyncio.create_task(transcription.transcribe_voice(voice(),ctx)) for _ in range(8)]
+            await asyncio.wait_for(started.wait(),1)
+            await asyncio.sleep(0)
+            self.assertEqual(bot.get_file.await_count,2)
+            message = Obj(sender_chat=None,text="привет",reply_to_message=None,reply_text=AsyncMock())
+            update = Obj(effective_message=message,effective_user=Obj(first_name="A",id=9,is_bot=False),
+                         effective_chat=Obj(id=9))
+            with tempfile.TemporaryDirectory() as folder:
+                db = database.open_database(Path(folder))
+                ctx.bot_data.update(db=db,http=None)
+                ctx.chat_data = {}
+                bot.username = "bot"
+                bot.send_chat_action = AsyncMock()
+                try:
+                    with patch.object(moka,"generate_reply",return_value=("ok",[])):
+                        await asyncio.wait_for(moka.handle_message(update,ctx),1)
+                        message.reply_text.assert_awaited_once_with("ok")
+                finally:
+                    db.close()
+            release.set()
+            await asyncio.gather(*jobs)
+        self.assertEqual(ctx.bot_data["voices"],0)
+
+    async def test_timeouts(self):
+        def timeout(request):
+            raise httpx.ReadTimeout("marker")
+        with patch.dict(os.environ, OPENAI_API_KEY="mock", DEEPSEEK_API_KEY="mock"):
+            for provider in ("openai","deepseek"):
+                for transport in (timeout, lambda req: httpx.Response(200,json={"choices":[]})):
+                    async with httpx.AsyncClient(transport=httpx.MockTransport(transport)) as client:
+                        with self.assertLogs(level="WARNING"):
+                            self.assertIsNone(await generate_reply(client,provider,[]))
+
+    async def test_reply_and_missing_sender(self):
+        bot = Obj(username="bot",id=3)
+        msg = Obj(text="да",reply_to_message=Obj(from_user=Obj(id=3)))
+        self.assertTrue(moka.addressed_to_bot(msg,bot,-1))
+        await moka.handle_message(Obj(effective_user=None,effective_message=msg), Obj())
+
+    async def test_no_extraction_on_bare_greeting_only(self):
+        for text in ("привет","спасибо"):
+            self.assertTrue(moka.trivial(text))
+        for text in ("привет, зови меня Дэн","спасибо, мне так нравится больше"):
+            self.assertFalse(moka.trivial(text))
+
+    async def test_draw_delivery_boundaries(self):
+        from contextlib import closing
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            msg = Obj(chat_id=-1,reply_text=AsyncMock())
+            update = Obj(message=msg,effective_chat=Obj(id=-1))
+            bot = Obj(send_message=AsyncMock(),get_chat_member=AsyncMock(return_value=Obj(user=Obj(first_name="A"))))
+            with patch.object(pidor.asyncio,"sleep",AsyncMock()):
+                for stage in ("before","after","retry"):
+                    with closing(database.open_database(root)) as db:
+                        ctx = Obj(bot=bot,bot_data={"db":db})
+                        for user in (1,2):
+                            database.register_player(db,-1,user)
+                        if stage=="before":
+                            bot.get_chat_member.side_effect=TimeoutError
+                            with self.assertRaises(TimeoutError):
+                                await pidor.pidor_day(update,ctx)
+                            bot.get_chat_member.side_effect=None
+                            winner=bot.get_chat_member.await_args.args[1]
+                        elif stage=="after":
+                            with patch.object(database,"record_game",side_effect=RuntimeError), self.assertRaises(RuntimeError):
+                                await pidor.pidor_day(update,ctx)
+                        else:
+                            await pidor.pidor_day(update,ctx)
+                            await pidor.pidor_day(update,ctx)
+                            self.assertEqual(database.totals(db,-1)[0],1)
+                            self.assertEqual(dict(database.scores(db,-1))[winner],1)
+                        self.assertEqual(bot.get_chat_member.await_args.args[1],winner)
+
+    async def test_usage_with_bad_cache_value(self):
+        from src.services.metrics import usage
+        with self.assertLogs(level="INFO") as logs:
+            usage("openai",{"prompt_tokens_details":{"cached_tokens":-1}})
+        self.assertIn("cached=None",logs.output[0])

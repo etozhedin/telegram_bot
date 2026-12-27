@@ -1,3 +1,6 @@
+import logging
+import os
+from telegram.error import TelegramError
 import random
 import re
 from telegram import Update
@@ -19,8 +22,26 @@ async def clear_conversation(update: Update, context: ContextTypes.DEFAULT_TYPE)
 
 
 async def set_api_preference(update, context, api_type):
-    database.set_provider(context.bot_data["db"], update.effective_chat.id, api_type)
-    await update.effective_message.reply_text(f"Теперь отвечаю через {api_type.upper()}.")
+    chat = update.effective_chat.id
+    db = context.bot_data["db"]
+    if chat < 0:
+        if not memory.identity(update, context):
+            return
+        try:
+            member = await context.bot.get_chat_member(chat, update.effective_user.id)
+        except TelegramError:
+            await update.effective_message.reply_text("Не удалось проверить права.")
+            return
+        if member.status not in ("administrator", "creator"):
+            await update.effective_message.reply_text("Сменить ИИ может администратор группы.")
+            return
+    if not os.getenv(f"{api_type.upper()}_API_KEY"):
+        await update.effective_message.reply_text("Для этого ИИ нужен ключ API.")
+        return
+    if database.provider_for(db, chat, DEFAULT_PROVIDER) != api_type:
+        database.set_provider(db, chat, api_type)
+        context.chat_data.pop("history", None)
+    await update.effective_message.reply_text(f"Теперь отвечаю через {api_type.upper()}. Чтобы передать ему свои заметки, используй /memory on.")
 
 
 async def openai_command(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -55,14 +76,23 @@ async def moka(update: Update, context: ContextTypes.DEFAULT_TYPE):
     chosen_gif = random.choice(gifs)
     await context.bot.send_animation(chat_id=update.effective_chat.id, animation=chosen_gif)
 
+def trivial(text):
+    return bool(re.fullmatch(r"(?:привет|спасибо|здравствуй|hello|hi|thanks)[!.]*", text.casefold()))
+
+
+def addressed_to_bot(message, bot, chat):
+    if not message.text or message.text.startswith("/"):
+        return False
+    reply = message.reply_to_message
+    return bool(chat > 0 or re.search(rf"(?<!\w)@{re.escape(bot.username)}\b", message.text, re.I)
+                or (reply and reply.from_user and reply.from_user.id == bot.id))
+
+
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
     message = update.effective_message
     sender = update.effective_user
-    if not sender:
-        return
-    reply = message.reply_to_message
-    addressed = f"@{context.bot.username}".lower() in message.text.lower()
-    if not addressed and not (reply and reply.from_user and reply.from_user.id == context.bot.id):
+    key = memory.identity(update, context)
+    if not key or not addressed_to_bot(message, context.bot, update.effective_chat.id):
         return
 
     provider = database.provider_for(context.bot_data["db"], update.effective_chat.id, DEFAULT_PROVIDER)
@@ -72,11 +102,16 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "content": message.text,
         "sender": {"name": sender.first_name or sender.username or "Unknown"},
     }
-    key = memory.identity(update, context)
-    profile = memory.describe(*key) if key else None
+    try:
+        profile = memory.describe(*key) if key else None
+    except (ValueError, TypeError):
+        logging.warning("Invalid memory data")
+        key = profile = None
     original = re.sub(rf"@{re.escape(context.bot.username)}\b", "", message.text, flags=re.I).strip()
-    learn = bool(key and memory.profile(*key)[0] and original
+    learn = bool(key and memory.consent(*key) and original
                  and not getattr(message, "forward_date", None) and not memory.PRIVATE.search(original))
+    if os.getenv("MOKA_SKIP_GREETING") == "1" and trivial(original):
+        learn = False
     request = {**question, "profile": profile, "learn": learn}
     await context.bot.send_chat_action(chat_id=update.effective_chat.id, action=ChatAction.TYPING)
     result = await generate_reply(context.bot_data["http"], provider, history + [request])
@@ -86,7 +121,7 @@ async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     answer, changes = result
     await reply_long(message, answer)
-    if key:
+    if key and not getattr(message, "forward_date", None):
         memory.observe(*key, original, changes if learn else None)
     history.extend([{**question, "owner": sender.id},
                     {"role": "assistant", "content": answer, "owner": sender.id}])

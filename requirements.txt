@@ -3,3 +3,4 @@ httpx~=0.24.1
 python-dotenv
 openai-whisper
 fastembed==0.10.0
+huggingface-hub==1.33.0

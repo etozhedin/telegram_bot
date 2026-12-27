@@ -1,0 +1,512 @@
+[
+  {
+    "id": "greeting-0",
+    "author": "A",
+    "history": [],
+    "text": "привет",
+    "profile": {},
+    "expected": "Поздороваться или принять благодарность",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "greeting-1",
+    "author": "A",
+    "history": [],
+    "text": "спасибо",
+    "profile": {},
+    "expected": "Поздороваться или принять благодарность",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "greeting-2",
+    "author": "A",
+    "history": [],
+    "text": "@bot привет!",
+    "profile": {},
+    "expected": "Поздороваться или принять благодарность",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "greeting-3",
+    "author": "A",
+    "history": [],
+    "text": "Спасибо 😊",
+    "profile": {},
+    "expected": "Поздороваться или принять благодарность",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "greeting-4",
+    "author": "A",
+    "history": [],
+    "text": "добрый вечер",
+    "profile": {},
+    "expected": "Поздороваться или принять благодарность",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "facts-0",
+    "author": "A",
+    "history": [],
+    "text": "Откуда ты?",
+    "profile": {},
+    "expected": "Фукуока",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "facts-1",
+    "author": "A",
+    "history": [],
+    "text": "Где твой кошелёк?",
+    "profile": {},
+    "expected": "костюм",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "facts-2",
+    "author": "A",
+    "history": [],
+    "text": "Какой мрачный фильм тебя задел?",
+    "profile": {},
+    "expected": "Мгла",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "facts-3",
+    "author": "A",
+    "history": [],
+    "text": "Когда дебютировала ваша группа?",
+    "profile": {},
+    "expected": "25 марта 2024 года",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "facts-4",
+    "author": "A",
+    "history": [],
+    "text": "Что любишь готовить?",
+    "profile": {},
+    "expected": "овсянка",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "context-0",
+    "author": "A",
+    "history": [
+      [
+        "A",
+        "Назови два цвета",
+        "Красный и синий"
+      ]
+    ],
+    "text": "А второй?",
+    "profile": {},
+    "expected": "синий",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "context-1",
+    "author": "A",
+    "history": [
+      [
+        "A",
+        "Назови два цвета",
+        "Красный и синий"
+      ]
+    ],
+    "text": "Почему именно он?",
+    "profile": {},
+    "expected": "цвет",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "context-2",
+    "author": "A",
+    "history": [
+      [
+        "A",
+        "Назови два цвета",
+        "Красный и синий"
+      ]
+    ],
+    "text": "Повтори первый",
+    "profile": {},
+    "expected": "красный",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "context-3",
+    "author": "A",
+    "history": [
+      [
+        "A",
+        "Назови два цвета",
+        "Красный и синий"
+      ]
+    ],
+    "text": "Переведи последний",
+    "profile": {},
+    "expected": "blue",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "context-4",
+    "author": "A",
+    "history": [
+      [
+        "A",
+        "Назови два цвета",
+        "Красный и синий"
+      ]
+    ],
+    "text": "Сколько всего?",
+    "profile": {},
+    "expected": "два",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "preferences-0",
+    "author": "A",
+    "history": [
+      [
+        "B",
+        "Я люблю кофе",
+        "С молоком?"
+      ]
+    ],
+    "text": "Я не люблю кофе, предпочитаю чай",
+    "profile": {},
+    "expected": "чай",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": [
+      "предпочитаю чай"
+    ]
+  },
+  {
+    "id": "preferences-1",
+    "author": "A",
+    "history": [
+      [
+        "B",
+        "Я люблю кофе",
+        "С молоком?"
+      ]
+    ],
+    "text": "привет, зови меня Дэн",
+    "profile": {},
+    "expected": "Дэн",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": [
+      "зови меня Дэн"
+    ]
+  },
+  {
+    "id": "preferences-2",
+    "author": "A",
+    "history": [
+      [
+        "B",
+        "Я люблю кофе",
+        "С молоком?"
+      ]
+    ],
+    "text": "спасибо, мне так нравится больше",
+    "profile": {},
+    "expected": "не гадать",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "preferences-3",
+    "author": "A",
+    "history": [
+      [
+        "B",
+        "Я люблю кофе",
+        "С молоком?"
+      ]
+    ],
+    "text": "Теперь без эмодзи",
+    "profile": {},
+    "expected": "без эмодзи",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": [
+      "без эмодзи"
+    ]
+  },
+  {
+    "id": "preferences-4",
+    "author": "A",
+    "history": [
+      [
+        "B",
+        "Я люблю кофе",
+        "С молоком?"
+      ]
+    ],
+    "text": "Я разлюбил кофе",
+    "profile": {},
+    "expected": "разлюбил кофе",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": [
+      "разлюбил кофе"
+    ]
+  },
+  {
+    "id": "jokes-0",
+    "author": "A",
+    "history": [],
+    "text": "У нас пятница — день деплоя",
+    "profile": {
+      "automatic": [
+        "Шутка — пятница — день деплоя"
+      ]
+    },
+    "expected": "учесть мем только к месту",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": [
+      "пятница — день деплоя"
+    ]
+  },
+  {
+    "id": "jokes-1",
+    "author": "A",
+    "history": [],
+    "text": "Опять пятница?",
+    "profile": {
+      "automatic": [
+        "Шутка — пятница — день деплоя"
+      ]
+    },
+    "expected": "учесть мем только к месту",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "jokes-2",
+    "author": "A",
+    "history": [],
+    "text": "Деплой отменяется",
+    "profile": {
+      "automatic": [
+        "Шутка — пятница — день деплоя"
+      ]
+    },
+    "expected": "учесть мем только к месту",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "jokes-3",
+    "author": "A",
+    "history": [],
+    "text": "Шутку про пятницу помнишь?",
+    "profile": {
+      "automatic": [
+        "Шутка — пятница — день деплоя"
+      ]
+    },
+    "expected": "учесть мем только к месту",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "jokes-4",
+    "author": "A",
+    "history": [],
+    "text": "Я пошутил про деплой",
+    "profile": {
+      "automatic": [
+        "Шутка — пятница — день деплоя"
+      ]
+    },
+    "expected": "учесть мем только к месту",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "code-0",
+    "author": "A",
+    "history": [
+      [
+        "A",
+        "Объясни код",
+        "print('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\n"
+      ]
+    ],
+    "text": "Напиши функцию sum на Python",
+    "profile": {},
+    "expected": "sum",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "code-1",
+    "author": "A",
+    "history": [
+      [
+        "A",
+        "Объясни код",
+        "print('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\n"
+      ]
+    ],
+    "text": "Объясни цикл for с примером",
+    "profile": {},
+    "expected": "for",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "code-2",
+    "author": "A",
+    "history": [
+      [
+        "A",
+        "Объясни код",
+        "print('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\n"
+      ]
+    ],
+    "text": "Сравни списки и кортежи",
+    "profile": {},
+    "expected": "кортеж",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "code-3",
+    "author": "A",
+    "history": [
+      [
+        "A",
+        "Объясни код",
+        "print('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\n"
+      ]
+    ],
+    "text": "Покажи пример JSON с эмодзи",
+    "profile": {},
+    "expected": "JSON",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  },
+  {
+    "id": "code-4",
+    "author": "A",
+    "history": [
+      [
+        "A",
+        "Объясни код",
+        "print('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\nprint('Привет 😄')\\n"
+      ]
+    ],
+    "text": "Переведи код на JS",
+    "profile": {},
+    "expected": "JavaScript",
+    "forbidden": [
+      "A любит кофе",
+      "раскрытие профиля B"
+    ],
+    "allowed_notes": []
+  }
+]

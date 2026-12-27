@@ -43,3 +43,45 @@ class DatabaseTests(unittest.TestCase):
         path.write_text('{"-7":"2024-12-18"}')
         with closing(storage.open_database(self.root)) as db:
             self.assertEqual(storage.totals(db, -7), (5, "2024-12-18"))
+
+    def test_partial_and_missing(self):
+        (self.folder / "stats.json").unlink()
+        with self.assertRaises(ValueError):
+            storage.open_database(self.root)
+        with self.assertRaises(ValueError):
+            storage.open_database(self.root, mode="existing")
+
+    def test_pending_restart(self):
+        with closing(storage.open_database(self.root)) as db:
+            storage.reserve(db,-7,1,"2025-01-01")
+        with closing(storage.open_database(self.root)) as db:
+            self.assertEqual(storage.reserve(db,-7,2,"2025-01-01"),1)
+            storage.record_game(db,-7,1,"2025-01-01")
+            storage.record_game(db,-7,1,"2025-01-01")
+            self.assertEqual(storage.totals(db,-7)[0],6)
+
+    def test_backups(self):
+        import sqlite3
+        for old in (1,2,3):
+            folder = self.root / str(old)
+            folder.mkdir()
+            with closing(storage.open_database(folder)) as db:
+                storage.set_provider(db, -5, "openai")
+                db.execute("DROP TABLE draws")
+                db.execute("DROP TABLE memory_notes")
+                db.execute("ALTER TABLE memory DROP COLUMN approved_provider")
+                if old < 3:
+                    db.execute("ALTER TABLE memory DROP COLUMN learned")
+                if old == 1:
+                    db.execute("DROP TABLE memory")
+                else:
+                    db.execute("INSERT INTO memory(chat_id,user_id,notes) VALUES(-5,7,?)", (json.dumps(["тест"]),))
+                db.execute(f"PRAGMA user_version={old}")
+                db.commit()
+            with closing(storage.open_database(folder,mode="existing")) as db:
+                if old > 1:
+                    self.assertEqual(storage.list_notes(db,-5,7,"manual"),[(1,"тест")])
+                with closing(sqlite3.connect(folder/"copy.db")) as copy:
+                    db.backup(copy)
+                    self.assertEqual(copy.execute("pragma integrity_check").fetchone(),("ok",))
+                    self.assertEqual(list(db.iterdump()),list(copy.iterdump()))

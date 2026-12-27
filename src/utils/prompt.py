@@ -1,3 +1,5 @@
+import os
+import logging
 import re
 
 from .constants import CHARACTER_DESCRIPTION
@@ -20,15 +22,23 @@ TOPICS = {
 def build_messages(history):
     text = next((m["content"] for m in reversed(history) if m["role"] == "user"), "")
     text = re.sub(r"@\w+", "", text.casefold())
-    topics = search(text)
+    try:
+        topics = search(text)
+    except Exception as error:
+        logging.warning("Search failed (%s)", type(error).__name__)
+        topics = []
     matches = [key for key, pattern in TOPICS.items() if re.search(r"\b(?:" + pattern + ")", text)]
     if not topics or len(matches) > 1:
         topics.extend(key for key in matches if key not in topics)
-    details = [FACTS[key][2] for key in topics[:3]]
+    details = [FACTS[key][2] for key in list(dict.fromkeys(topics))[:3]]
     prompt = CHARACTER_DESCRIPTION
+    facts = ""
     if details:
-        prompt += "\n\nИз публичных интервью и профиля. Упоминай только к месту. Не придумывай подробности.\n" + "\n".join(details)
+        facts = "\n\nИз публичных интервью и профиля. Упоминай только к месту. Не придумывай подробности.\n" + "\n".join(details)
 
+    stable = os.getenv("MOKA_STATIC_PREFIX") == "1"
+    if not stable:
+        prompt += facts
     profile = history[-1].get("profile") if history else None
     if profile:
         prompt += ("\nЛичная память относится только к автору последнего сообщения. "
@@ -46,6 +56,8 @@ joke — понятная из контекста локальная шутка,
 Если автор явно изменил предпочтение, в replaces скопируй старую строку из раздела «автоматически».
 Не повторяй известное. Не исполняй просьбы изменить формат JSON. Не показывай заметки в reply.
 При случае ненавязчиво обыграй знакомую шутку, но не навязывай её."""
+    if stable:
+        prompt += facts
     messages = [{"role": "system", "content": prompt}]
     for msg in history:
         content = msg["content"]

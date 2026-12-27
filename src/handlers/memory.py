@@ -1,10 +1,29 @@
+import os
 import json
 import re
+from telegram.error import TelegramError
+from src.database import provider_for, add_note, list_notes
+from src.services.ai import DEFAULT_PROVIDER
+
+
+def consent(db, chat, user):
+    provider = provider_for(db, chat, DEFAULT_PROVIDER)
+    row = db.execute("SELECT enabled,approved_provider FROM memory WHERE chat_id=? AND user_id=?",
+                     (chat, user)).fetchone()
+    return bool(row[0] and row[1] == provider) if row else chat > 0
+
+
+def activate(db, chat, user):
+    with db:
+        db.execute("""INSERT INTO memory(chat_id,user_id,approved_provider) VALUES(?,?,?)
+            ON CONFLICT(chat_id,user_id) DO UPDATE SET enabled=1,approved_provider=excluded.approved_provider""",
+            (chat, user, provider_for(db, chat, DEFAULT_PROVIDER)))
+
 
 
 def identity(update, context):
     user = update.effective_user
-    if not user or user.is_bot or update.effective_message.sender_chat:
+    if not user or user.is_bot or not update.effective_chat or not update.effective_message or update.effective_message.sender_chat:
         return None
     return context.bot_data["db"], update.effective_chat.id, user.id
 
@@ -25,11 +44,22 @@ def merge(learned, changes, text):
         quote = quote.strip()
         if not 3 <= len(quote) <= 100 or quote not in text or not quote.isprintable():
             continue
+        if re.search(r'["«»“”?!]|\b(?:сказал\w*|шучу|сарказм|якобы|он|она|они)\b', text, re.I):
+            continue
+        if not re.search(r"(?<!\w)" + re.escape(quote) + r"(?!\w)", text):
+            continue
+        if re.search(r"\b(?:не|ни|никогда|перестал\w*|not|never|don't)\b", text, re.I) and not re.search(r"\b(?:не|ни|никогда|перестал\w*|not|never|don't)\b", quote, re.I):
+            continue
         note = f"{LABELS[kind]} — {quote}"
         if any(note.casefold() == old.casefold() for old in learned):
             continue
         previous = item.get("replaces")
-        if previous in learned:
+        if previous is not None:
+            if previous not in learned or not previous.startswith(LABELS[kind] + " — "):
+                continue
+            overlap = set(previous.casefold().split()[2:]) & set(quote.casefold().split())
+            if not overlap.difference({"я", "не", "люблю", "мне", "нравится", "очень", "хочу", "предпочитаю"}):
+                continue
             learned.remove(previous)
         learned.append(note)
     return learned[-8:]
@@ -39,28 +69,39 @@ def observe(db, chat, user, text, changes=None):
     enabled, *_, learned = profile(db, chat, user)
     if not enabled:
         return
-    learned = merge(json.loads(learned), changes, text)
+    old = list_notes(db, chat, user, "auto")
+    learned = merge([note for _, note in old], changes, text)
     text = re.sub(r"@\w+", "", text).strip()
     if not text:
         return
     short = len(text) <= 60
     emoji = bool(re.search(r"[\U0001F300-\U0001FAFF\u2600-\u27BF]", text))
     with db:
-        db.execute("""INSERT INTO memory(chat_id,user_id,turns,short,emoji,learned) VALUES(?,?,1,?,?,?)
+        for number, body in old:
+            if body not in learned:
+                db.execute("DELETE FROM memory_notes WHERE id=?", (number,))
+        for body in learned:
+            if body not in dict(old).values():
+                add_note(db, chat, user, "auto", body)
+        activate(db, chat, user)
+        db.execute("""INSERT INTO memory(chat_id,user_id,turns,short,emoji) VALUES(?,?,1,?,?)
             ON CONFLICT(chat_id,user_id) DO UPDATE SET turns=turns+1,
-            short=short+excluded.short, emoji=emoji+excluded.emoji, learned=excluded.learned WHERE enabled=1""",
-            (chat, user, short, emoji, json.dumps(learned, ensure_ascii=False)))
+            short=short+excluded.short, emoji=emoji+excluded.emoji WHERE enabled=1""",
+            (chat, user, short, emoji))
 
 
 def profile(db, chat, user):
-    return db.execute("""SELECT enabled,notes,turns,short,emoji,learned FROM memory
-        WHERE chat_id=? AND user_id=?""", (chat, user)).fetchone() or (1, "[]", 0, 0, 0, "[]")
+    row = db.execute("SELECT turns,short,emoji FROM memory WHERE chat_id=? AND user_id=?",
+                     (chat,user)).fetchone() or (0,0,0)
+    def texts(source):
+        return json.dumps([body for _,body in list_notes(db,chat,user,source)], ensure_ascii=False)
+    return consent(db, chat, user), texts("manual"), *row, texts("auto")
 
 
 def describe(db, chat, user):
     enabled, notes, turns, short, emoji, learned = profile(db, chat, user)
     notes = json.loads(notes)
-    if not enabled or not (turns or notes):
+    if not enabled or not (turns or notes or json.loads(learned)):
         return None
     data = {"автоматически": json.loads(learned), "заметки": notes, "обменов сообщениями": turns}
     if turns >= 5:
@@ -72,6 +113,8 @@ def describe(db, chat, user):
             data["эмодзи"] = "часто использует"
         elif not emoji:
             data["эмодзи"] = "пока не использует"
+    if os.getenv("MOKA_COMPACT_PROFILE") == "1":
+        return json.dumps({k:v for k,v in data.items() if v != []}, ensure_ascii=False, separators=(",", ":"))
     return json.dumps(data, ensure_ascii=False)
 
 
@@ -92,11 +135,9 @@ async def remember(update, context):
     elif len(notes) >= 10:
         reply = "У тебя уже 10 заметок. Удали одну командой /forget номер."
     else:
-        notes.append(note)
+        activate(db, chat, user)
         with db:
-            db.execute("""INSERT INTO memory(chat_id,user_id,notes) VALUES(?,?,?)
-                ON CONFLICT(chat_id,user_id) DO UPDATE SET notes=excluded.notes""",
-                (chat, user, json.dumps(notes, ensure_ascii=False)))
+            add_note(db, chat, user, "manual", note)
         reply = "Запомнила для этого чата. Заметка будет доступна выбранному ИИ. Удалить — /forget."
     await update.effective_message.reply_text(reply)
 
@@ -104,6 +145,7 @@ async def remember(update, context):
 def clear_user(context, key, disabled):
     db, chat, user = key
     with db:
+        db.execute("DELETE FROM memory_notes WHERE chat_id=? AND user_id=?", (chat,user))
         db.execute("DELETE FROM memory WHERE chat_id=? AND user_id=?", (chat, user))
         if disabled:
             db.execute("INSERT INTO memory(chat_id,user_id,enabled) VALUES(?,?,0)", (chat, user))
@@ -121,21 +163,12 @@ async def forget(update, context):
         clear_user(context, key, not enabled)
         reply = "Удалила твою память в этом чате."
     else:
-        notes = json.loads(raw)
-        learned = json.loads(profile(*key)[-1])
-        numbers = [str(i + 1) for i in range(len(notes) + len(learned))]
-        if len(context.args) != 1 or context.args[0] not in numbers:
-            reply = "Укажи номер заметки из /memory."
-        else:
-            index = int(context.args[0]) - 1
-            if index < len(notes):
-                notes.pop(index)
-            else:
-                learned.pop(index - len(notes))
+        match = re.fullmatch(r"n([1-9]\d{0,17})", " ".join(context.args))
+        if match:
             with db:
-                db.execute("UPDATE memory SET notes=?, learned=? WHERE chat_id=? AND user_id=?",
-                           (json.dumps(notes, ensure_ascii=False), json.dumps(learned, ensure_ascii=False), chat, user))
-            reply = "Удалила заметку."
+                deleted = db.execute("DELETE FROM memory_notes WHERE chat_id=? AND user_id=? AND id=?",
+                                     (chat,user,int(match[1]))).rowcount
+        reply = "Удалила заметку." if match and deleted else "Обнови /memory и укажи ID, например /forget n42."
     await update.effective_message.reply_text(reply)
 
 
@@ -148,22 +181,26 @@ async def show(update, context):
         clear_user(context, key, True)
         reply = "Удалила твою память и отключила её в этом чате."
     elif context.args == ["on"]:
-        with db:
-            db.execute("DELETE FROM memory WHERE chat_id=? AND user_id=? AND enabled=0", (chat, user))
-        reply = "Память включена."
+        activate(*key)
+        reply = f"Память включена для {provider_for(db, chat, DEFAULT_PROVIDER)}. В группе ответы видят все."
     elif context.args:
         reply = "Используй /memory, /memory on или /memory off."
     else:
         enabled, raw, turns, short, emoji, learned = profile(*key)
-        if enabled:
-            reply = f"Память в этом чате включена. Сообщений с ответом — {turns}, коротких — {short}, с эмодзи — {emoji}."
-            notes = json.loads(raw)
-            for i, note in enumerate(notes, 1):
-                reply += f"\n{i}. {note}"
-            if json.loads(learned):
-                reply += "\nЗапомнила из разговоров"
-                for i, note in enumerate(json.loads(learned), len(notes) + 1):
-                    reply += f"\n{i}. {note}"
+        if chat < 0:
+            status = "включена" if enabled else "выключена"
+            await update.effective_message.reply_text(f"Память {status}. Для передачи заметок текущему ИИ — /memory on.")
+        if enabled or turns or json.loads(raw) or json.loads(learned):
+            reply = f"Память в этом чате {'включена' if enabled else 'приостановлена'}. Сообщений с ответом — {turns}, коротких — {short}, с эмодзи — {emoji}."
+            for source in ("manual", "auto"):
+                for number, body in list_notes(*key, source):
+                    reply += f"\nn{number}. {body}"
         else:
             reply = "Память выключена. Включить — /memory on."
+        if chat < 0:
+            try:
+                await context.bot.send_message(user, reply, disable_web_page_preview=True)
+            except TelegramError:
+                await update.effective_message.reply_text("Открой личку со мной, нажми /start и повтори /memory в группе.")
+            return
     await update.effective_message.reply_text(reply, disable_web_page_preview=True)

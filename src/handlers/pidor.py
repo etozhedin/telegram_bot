@@ -82,7 +82,7 @@ async def pidor_day(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await asyncio.sleep(1)  # Pause between messages
 
     # Randomly select the "пидор дня"
-    pidor_id = random.choice(participants)
+    pidor_id = database.reserve(db, chat_id, random.choice(participants), current_date)
     pidor_name = await context.bot.get_chat_member(update.effective_chat.id, pidor_id)
 
     mention = f'<a href="tg://user?id={pidor_id}">{escape(pidor_name.user.first_name)}</a>'
