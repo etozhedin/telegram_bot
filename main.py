@@ -1,39 +1,92 @@
-from telegram.ext import Application, CommandHandler, MessageHandler, filters
-from dotenv import load_dotenv
+import asyncio
 import os
+from weakref import WeakValueDictionary
 
-from src.handlers.basic import start, help_command
-from src.handlers.moka import cherish, clear_conversation, magnetic, moka, handle_message
-from src.handlers.pidor import register, pidor_day, pidor_count
-from src.handlers.transcription import transcribe_voice, transcribe_command
+import httpx
+from dotenv import load_dotenv
+from telegram.ext import Application, BaseUpdateProcessor, CommandHandler, MessageHandler, filters
 
-# Load environment variables from .env
-load_dotenv()
-API_TOKEN = os.getenv("API_TOKEN")
-if not API_TOKEN:
-    raise ValueError("API_TOKEN not found. Please check your .env file.")
+from src import database
+from src.handlers import basic, memory, moka, pidor, transcription
+
+
+class ChatProcessor(BaseUpdateProcessor):
+    """Preserve update order within each chat while other chats make progress."""
+
+    def __init__(self):
+        super().__init__(max_concurrent_updates=8)
+        self.locks = WeakValueDictionary()
+
+    async def initialize(self):
+        pass
+
+    async def shutdown(self):
+        pass
+
+    async def do_process_update(self, update, coroutine):
+        chat = update.effective_chat
+        async with self.locks.setdefault(chat.id if chat else None, asyncio.Lock()):
+            await coroutine
+
+
+async def startup(application):
+    application.bot_data["db"] = database.open_database()
+    application.bot_data["http"] = httpx.AsyncClient(timeout=httpx.Timeout(45, connect=10))
+
+
+async def shutdown(application):
+    db = application.bot_data.pop("db", None)
+    if db is not None:
+        db.close()
+    client = application.bot_data.pop("http", None)
+    if client:
+        await client.aclose()
+
+
+def build_application(token):
+    app = (
+        Application.builder()
+        .token(token)
+        .connect_timeout(20)
+        .read_timeout(100)
+        .concurrent_updates(ChatProcessor())
+        .post_init(startup)
+        .post_shutdown(shutdown)
+        .build()
+    )
+    commands = {
+        "start": basic.start,
+        "help": basic.help_command,
+        "cherish": moka.cherish,
+        "magnetic": moka.magnetic,
+        "moka": moka.moka,
+        "openai": moka.openai_command,
+        "deepseek": moka.deepseek_command,
+        "check_api": moka.check_api,
+        "memory": memory.show,
+        "remember": memory.remember,
+        "forget": memory.forget,
+        "clear": moka.clear_conversation,
+        "register": pidor.register,
+        "pidorgame": pidor.pidor_day,
+        "pidor_count": pidor.pidor_count,
+        "huh": transcription.transcribe_command,
+        "transcribe_command": transcription.transcribe_command,
+    }
+    for command, handler in commands.items():
+        app.add_handler(CommandHandler(command, handler))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, moka.handle_message))
+    app.add_handler(MessageHandler(filters.VOICE, transcription.transcribe_voice))
+    return app
+
 
 def main():
-    application = Application.builder().token(API_TOKEN).connect_timeout(20).read_timeout(100).build()
+    load_dotenv()
+    token = os.getenv("API_TOKEN")
+    if not token:
+        raise ValueError("API_TOKEN is required")
+    build_application(token).run_polling()
 
-    # Add handlers
-    application.add_handler(CommandHandler("start", start))
-    application.add_handler(CommandHandler("help", help_command))
-    application.add_handler(CommandHandler("cherish", cherish))
-    application.add_handler(CommandHandler("magnetic", magnetic))
-    application.add_handler(CommandHandler("moka", moka))
-    application.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
-    
-    application.add_handler(CommandHandler("register", register))
-    application.add_handler(CommandHandler("pidorgame", pidor_day))
-    application.add_handler(CommandHandler("pidor_count", pidor_count))
-    application.add_handler(CommandHandler('huh', transcribe_command))    
 
-    application.add_handler(MessageHandler(filters.VOICE, transcribe_voice))
-    application.add_handler(CommandHandler("transcribe_command", help_command))
-    application.add_handler(CommandHandler("clear", clear_conversation))
-
-    application.run_polling()
-
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

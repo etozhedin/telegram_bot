@@ -1,0 +1,83 @@
+# Telegram Bot
+
+A Python-based Telegram bot built with `python-telegram-bot` and modular command handlers.
+
+## Project Overview
+
+The bot supports:
+- core commands: `/start`, `/help`
+- OpenAI + DeepSeek integration: `/openai`, `/deepseek`, `/check_api`
+- moka suite: `/cherish`, `/magnetic`, `/moka`, `/clear`
+- pidor game: `/register`, `/pidorgame`, `/pidor_count`
+- voice transcription: `/huh` in reply to a voice message + voice messages for transcription
+
+Entrypoint: `main.py` with polling loop.
+
+## Quick Start
+
+1. Clone repository:
+
+- `git clone <repo-url>`
+- `cd telegram`
+
+2. Create virtual environment:
+
+```bash
+python3 -m venv venv
+source venv/bin/activate
+```
+
+3. Install FFmpeg and the Python dependencies. The Docker image includes FFmpeg.
+
+```bash
+pip install -r requirements.txt
+```
+
+4. Create `.env` file:
+
+```bash
+API_TOKEN=<your-telegram-bot-token>
+DEEPSEEK_API_KEY=<your-deepseek-key>
+OPENAI_API_KEY=<your-openai-key>
+```
+
+5. Run bot:
+
+```bash
+python main.py
+```
+
+## Handlers
+
+- `src/handlers/basic.py`
+  - `start`, `help_command`
+
+- `src/handlers/moka.py`
+  - `cherish`, `magnetic`, `moka`, `handle_message`, `openai_command`, `deepseek_command`, `check_api`, `clear_conversation`
+
+- `src/handlers/pidor.py`
+  - `register`, `pidor_day`, `pidor_count`
+
+- `src/handlers/transcription.py`
+  - `transcribe_voice`, `transcribe_command`
+
+## Runtime
+
+- `main.py` processes up to eight updates at a time and preserves order within each chat.
+- `src/services/ai.py` shares one HTTP client across providers. DeepSeek is the default. Set the API key for each provider you use.
+- SQLite stores each chat’s provider. The last five exchanges stay in memory until restart. Switching providers shares this history. Use `/clear` before switching to start fresh.
+- `src/utils/search.py` indexes the public facts in `knowledge.py` on first use. FastEmbed downloads MiniLM and falls back to keyword matching if initialization fails.
+- `src/services/speech.py` loads Whisper large on the first voice message. Allow time and disk space for the initial model downloads.
+- On first startup, SQLite imports registrations, win counts, game totals and dates from the four JSON files in `src/utils/`. It leaves the files untouched. Later starts use only `data/bot.sqlite3`. Stop the old bot before migrating. Back up the database with the bot stopped and keep it outside Git. The Compose bind mount persists it on the host. Run one instance per database.
+
+Run `python -m unittest discover -s tests` to test locally. Semantic search tests need the MiniLM download or a populated cache.
+
+## Personal memory
+
+SQLite stores a separate profile for each Telegram user in each chat. After five successful exchanges, Moka uses the proportion of short messages and emoji use to adapt replies. In the same request as the reply, the model can select up to two short excerpts from the current message about interests, preferences or inside jokes. SQLite keeps the last eight automatic notes separately from manual notes. The bot learns from mentions and replies to Moka, skips forwarded messages for extraction and checks each excerpt against the sender’s text. Automatic notes can be mistaken. A profile goes to the selected AI provider when its owner addresses Moka. Group replies, including the output of `/memory`, are visible to the group.
+
+- `/remember text` adds one of up to ten notes, each up to 200 characters.
+- `/memory` lists your manual and automatic notes and counts. Use `/forget 2` to remove the second note.
+- `/forget` deletes your profile and your recent exchanges from the bot’s chat history. Learning resumes unless disabled.
+- `/memory off` clears your profile and disables learning. Use `/memory on` to resume.
+- `/clear` clears the shared short-term history only. These commands cannot retract Telegram messages or data already sent to providers.

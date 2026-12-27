@@ -1,7 +1,5 @@
 python-telegram-bot==20.5
-requests
+httpx~=0.24.1
 python-dotenv
-openai
-whisper
-torch
-torchaudio
+openai-whisper
+fastembed==0.10.0
