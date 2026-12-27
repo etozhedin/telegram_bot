@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import re
+import unicodedata
 
 import httpx
 
@@ -14,6 +15,41 @@ PROVIDERS = {
     "deepseek": {"model": "deepseek-flash", "thinking": {"type": "disabled"}},
     "openai": {"model": "gpt-6-luna", "reasoning_effort": "none"},
 }
+
+
+STRUCTURED = re.compile(r"[{}\[\]`<>]|\b(?:memories|reply|replaces|quote|kind)\b", re.I)
+
+
+def _deepseek_payload(raw: str) -> dict | None:
+    raw = raw.strip("\ufeff\u200b \r\n\t")
+    # Never return reasoning, even if the model forgot the closing tag.
+    if raw.startswith("<think>"):
+        _, end, raw = raw.partition("</think>")
+        if not end:
+            logging.warning("deepseek memory response: unclosed reasoning")
+            return None
+        raw = raw.strip()
+    block = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", raw, re.I | re.S)
+    if block:
+        raw = block[1]
+    labeled = re.fullmatch(r"(?:вот ответ|ответ|json|answer):\s*(\{.*\})", raw, re.I | re.S)
+    if labeled:
+        # Only trust the reply when the model added commentary.
+        data = json.loads(labeled[1])
+        return {"reply": data.get("reply")} if isinstance(data, dict) else None
+    try:
+        data = json.loads(raw)
+    except json.JSONDecodeError as error:
+        category = unicodedata.category(raw[0]) if raw else "empty"
+        plain = (
+            error.pos == 0 and raw and not raw.startswith('"') and not STRUCTURED.search(raw)
+            and (len(raw.split()) > 1 or raw.endswith((".", "!", "?", "»", "…")) or category in ("So", "Sk"))
+        )
+        logging.warning("deepseek memory format: start=%s pos=%d plain=%s", category, error.pos, bool(plain))
+        return {"reply": raw} if plain else None
+    if isinstance(data, str) and not STRUCTURED.search(data):
+        return {"reply": data}
+    return data if isinstance(data, dict) else None
 
 
 async def generate_reply(client: httpx.AsyncClient, provider: str, history: list) -> tuple[str, list | None] | None:
@@ -52,21 +88,7 @@ async def generate_reply(client: httpx.AsyncClient, provider: str, history: list
             if not isinstance(content, str):
                 return None
             raw = content.strip().lstrip("\ufeff").strip()
-            if provider == "deepseek":
-                block = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", raw, re.I | re.S)
-                if block:
-                    raw = block[1]
-            try:
-                payload = json.loads(raw)
-            except json.JSONDecodeError as error:
-                # A plain reply is safe to deliver only without extracting notes.
-                plain = (
-                    provider == "deepseek" and raw[:1].isalpha()
-                    and not re.search(r"[{}\[\]`]|\b(?:memories|reply)\b", raw, re.I)
-                    and (len(raw.split()) > 1 or raw.endswith((".", "!", "?")))
-                )
-                logging.warning("%s invalid memory JSON at %d, plain_reply=%s", provider, error.pos, bool(plain))
-                return (raw, None) if plain else None
+            payload = _deepseek_payload(raw) if provider == "deepseek" else json.loads(raw)
             if not isinstance(payload, dict):
                 return None
             content = payload["reply"]

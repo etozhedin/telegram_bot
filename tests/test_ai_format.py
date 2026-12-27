@@ -21,6 +21,18 @@ class AIFormatTests(unittest.IsolatedAsyncioTestCase):
             ('reply: "ok", memories: ...', None),
             ("Привет!", ("Привет!", None)),
             ("\ufeff" + payload, ("Привет!", memories)),
+            ("😊 Привет, Дэн!", ("😊 Привет, Дэн!", None)),
+            ("— Как ты?", ("— Как ты?", None)),
+            ("❤️", ("❤️", None)),
+            ("«Привет!»", ("«Привет!»", None)),
+            ("<think>private-marker</think>\n" + payload, ("Привет!", memories)),
+            ("<think>private-marker", None),
+            ("Вот ответ:\n" + payload, ("Привет!", None)),
+            ("\u200b" + payload, ("Привет!", memories)),
+            ('"Привет!"', ("Привет!", None)),
+            (payload + payload, None),
+            ('{"reply":"ok","memories":[', None),
+            ("", None),
             (payload[:-1], None),
         ]:
             with self.subTest(content=content), patch.dict(os.environ, DEEPSEEK_API_KEY="test"):
