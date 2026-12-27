@@ -2,6 +2,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 
 import httpx
 
@@ -48,7 +49,24 @@ async def generate_reply(client: httpx.AsyncClient, provider: str, history: list
         content = choice["message"]["content"]
         changes = []
         if learn:
-            payload = json.loads(content)
+            if not isinstance(content, str):
+                return None
+            raw = content.strip().lstrip("\ufeff").strip()
+            if provider == "deepseek":
+                block = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", raw, re.I | re.S)
+                if block:
+                    raw = block[1]
+            try:
+                payload = json.loads(raw)
+            except json.JSONDecodeError as error:
+                # A plain reply is safe to deliver only without extracting notes.
+                plain = (
+                    provider == "deepseek" and raw[:1].isalpha()
+                    and not re.search(r"[{}\[\]`]|\b(?:memories|reply)\b", raw, re.I)
+                    and (len(raw.split()) > 1 or raw.endswith((".", "!", "?")))
+                )
+                logging.warning("%s invalid memory JSON at %d, plain_reply=%s", provider, error.pos, bool(plain))
+                return (raw, None) if plain else None
             if not isinstance(payload, dict):
                 return None
             content = payload["reply"]
